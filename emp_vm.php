@@ -21,6 +21,7 @@
 			switch ($s) {
 				case '신청중':   return "<span class='label label-warning'>신청중</span>";
 				case '승인완료': return "<span class='label label-success'>승인완료</span>";
+				case '상무님승인완료': return "<span class='label label-success'>상무님승인완료</span>";
 				case '대표님승인완료': return "<span class='label label-success'>대표님승인완료</span>";
 				case '반려':     return "<span class='label label-danger'>반려</span>";
 				case '취소':     return "<span class='label label-default'>취소</span>";
@@ -30,7 +31,7 @@
 	}
 
 	// 승인 계열 상태 (기존 데이터에 '대표님승인완료' 존재 - 승인건과 동일하게 취급)
-	$VM_APPROVED = array('승인완료','대표님승인완료');
+	$VM_APPROVED = array('승인완료','상무님승인완료','대표님승인완료');
 
 	// 신청/취소/삭제는 항상 "로그인한 본인" 기준으로만 처리한다.
 	// (POST 로 넘어온 userid/rid 를 그대로 믿으면 남의 신청건을 조작할 수 있다)
@@ -80,7 +81,8 @@
 			// 기간이 겹치는 신청건이 이미 있으면 차단 (이중 신청 → 승인 시 잔여일수 이중 차감)
 			$dupQry = "select seq_no, v_sdate, v_edate, r_status from emp_vacation
 						where user_id = '$userid'
-						  and r_status in ('신청중','승인완료','대표님승인완료')
+						  and r_status in ('신청중','승인완료','상무님승인완료'
+						  ,'대표님승인완료')
 						  and v_sdate <= '$v_date4' and v_edate >= '$v_date3'
 						limit 1";
 			$dupRow = mysql_fetch_assoc(mysql_query($dupQry));
@@ -144,7 +146,7 @@
 				$failMsg = "취소 또는 반려된 신청만 다시 신청할 수 있습니다.";
 			} else {
 				$qry1 = "delete from emp_vacation
-							where seq_no='$rseq' and user_id='$myid' and r_status not in ('승인완료','대표님승인완료')";
+							where seq_no='$rseq' and user_id='$myid' and r_status not in ('승인완료','상무님승인완료','대표님승인완료')";
 				$failMsg = "승인완료된 신청은 삭제할 수 없습니다. 관리자에게 문의하세요.";
 			}
 

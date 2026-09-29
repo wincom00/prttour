@@ -21,6 +21,7 @@
 			switch ($s) {
 				case '신청중':   return "<span class='label label-warning'>신청중</span>";
 				case '승인완료': return "<span class='label label-success'>승인완료</span>";
+				case '상무님승인완료': return "<span class='label label-success'>상무님승인완료</span>";
 				case '대표님승인완료': return "<span class='label label-success'>대표님승인완료</span>";
 				case '반려':     return "<span class='label label-danger'>반려</span>";
 				case '취소':     return "<span class='label label-default'>취소</span>";
@@ -168,7 +169,7 @@
 								  <select name=r_st class="form-control">
 										<option value="ALL"     <?= ($r_st=="ALL")     ?'selected':'' ?>>전체</option>
 										<option value="신청중"   <?= ($r_st=="신청중")   ?'selected':'' ?>>신청중</option>
-										<option value="승인완료" <?= ($r_st=="승인완료") ?'selected':'' ?>>승인완료</option>
+										<option value="상무님승인완료" <?= ($r_st=="상무님승인완료") ?'selected':'' ?>>상무님승인완료</option>
 										<option value="대표님승인완료" <?= ($r_st=="대표님승인완료") ?'selected':'' ?>>대표님승인완료</option>
 										<option value="반려"     <?= ($r_st=="반려")     ?'selected':'' ?>>반려</option>
 										<option value="취소"     <?= ($r_st=="취소")     ?'selected':'' ?>>취소</option>

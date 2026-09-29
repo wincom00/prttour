@@ -2926,7 +2926,7 @@
 		$userid = mysql_real_escape_string($userid);
 		$query = "SELECT * FROM emp_vacation
 					WHERE user_id = '$userid'
-					  AND r_status IN ('승인완료','대표님승인완료')
+					  AND r_status IN ('승인완료','상무님승인완료','대표님승인완료')
 					  AND curdate() BETWEEN v_sdate AND v_edate
 					ORDER BY v_sdate DESC LIMIT 1";
 
