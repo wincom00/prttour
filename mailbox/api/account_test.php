@@ -16,8 +16,9 @@ try {
         if (!$account) {
             throw new RuntimeException('계정을 찾을 수 없습니다.');
         }
-        // 관리자가 아니면 열람 가능한(본인 소유/공통 열람 대상) 계정만 테스트 허용
-        if (!mbx_account_visible($db, $account)) {
+        // 연결 테스트는 계정 관리 기능(폴더 이름만 반환)이라 메일 관리자는 모든 계정 허용.
+        // 그 외는 열람 가능한(본인 소유/공통 열람 대상) 계정만
+        if (!mbx_is_admin() && !mbx_account_visible($db, $account)) {
             throw new RuntimeException('권한이 없습니다.');
         }
 

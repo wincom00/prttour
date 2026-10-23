@@ -200,6 +200,11 @@ while (true) {
                     }
                 }
                 mbx_idle_log($account['email'] . ' full poll synced new=' . $total);
+                if (!empty($synced['errors'])) {
+                    // 폴더별 실패는 syncAll 이 삼키므로 여기서 남겨야 원인을 볼 수 있다.
+                    $firstKey = key($synced['errors']);
+                    mbx_idle_log($account['email'] . ' full poll folder errors=' . count($synced['errors']) . ' first[' . $firstKey . ']: ' . $synced['errors'][$firstKey]);
+                }
             } catch (Exception $e) {
                 mbx_idle_log($account['email'] . ' full poll failed: ' . $e->getMessage());
             }

@@ -1448,7 +1448,7 @@
 							</td>
 						</tr>
 						<tr>
-							<td colspan="2" class="active text-center formHeader">선택관광</td>
+							<td colspan="2" class="active text-center formHeader">선택관광 / 쇼핑안내</td>
 							<td colspan="10">
 								<!--<textarea class="form-control" rows="4" name="poption"><?= $prodInfo['p_otrip'] ?></textarea>-->
 								<textarea class="form-control js-tripNote js-ckEditor" name="poption"><?= $prodInfo['p_otrip'] ?></textarea>

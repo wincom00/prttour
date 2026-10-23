@@ -586,7 +586,7 @@
 							<td class="label">예약상담원</td>
 							<td><?=$rev_dbinfo['kor_name']?></td>
 						</tr>
-						<?php// if ($revInfo[pricet] != 3) { ?>
+						<?php // if ($revInfo[pricet] != 3) { ?>
 						<tr>
 							<td class="label">여행비용</td>
 							<td colspan="3"><?=$revInfo['base_rate']?> <?php echo number_format($revInfo['last_sale']);?> </td>
@@ -595,13 +595,13 @@
 							<td class="label">방갯수</td>
 							<td colspan="3"><?=$revInfo['room_cnt']?> </td>
 						</tr>
-						<?php// } else { ?>
+						<?php // } else { ?>
 						<!--<tr>
 							<td class="label">방갯수</td>
 							<td colspan="3"><?=$revInfo['room_cnt']?> </td>
 						</tr>-->
 
-						<?php// }  ?>
+						<?php // }  ?>
 						<tr>
 							<td class="label">포함사항</td>
 							<td colspan="3"><?=nl2br($prodInfo['p_include'])?></td>

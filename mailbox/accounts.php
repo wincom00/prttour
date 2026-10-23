@@ -403,7 +403,6 @@ function mbxWorkerRenderStatus(w){
   } else {
     $s.addClass('label-default').text('동기화 기록 없음');
     $('#mbxWorkerHelp').text('아직 동기화된 적이 없습니다.');
-  }
 }
 function mbxWorkerStatus(){
   $.post('<?php echo mbx_h(mbx_plugin_url('api/worker.php')); ?>', {op: 'status'}, function(res){

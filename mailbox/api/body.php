@@ -294,6 +294,11 @@ function mbx_body_friendly_error($message)
     if (stripos($message, 'AUTHENTICATIONFAILED') !== false || stripos($message, 'Invalid credentials') !== false) {
         return '메일 계정 인증에 실패했습니다. 계정 관리에서 앱 비밀번호를 새로 저장한 뒤 동기화를 다시 실행해 주세요.';
     }
+    if (stripos($message, 'Message body fetch failed') !== false) {
+        // Gmail 은 IMAP 폴더당 최근 N통(기본 설정 시 2000통)만 노출한다. 그보다 오래된 메일은
+        // 삭제되지 않았어도 IMAP 에서 UID/Message-ID 검색이 모두 비어 이 오류가 난다.
+        return '메일 서버(IMAP)에서 이 메일을 찾을 수 없습니다. 삭제되었거나, Gmail 설정 > 전달 및 POP/IMAP > 폴더 크기 제한(예: 2000통) 밖으로 밀려난 오래된 메일입니다. 폴더 크기 제한을 "제한 안함"으로 바꾸면 다시 열 수 있습니다.';
+    }
     return '본문을 동기화하지 못했습니다: ' . $message;
 }
 
@@ -504,7 +509,7 @@ function mbx_body_raw_candidate(ImapClient $client, $uid)
     return isset($first['BODY']) ? (string)$first['BODY'] : '';
 }
 
-function mbx_body_all_mail_fallback(array $account, array $current, &$syncError)
+function mbx_body_all_mail_fallback(mysqli $db, array $account, array $current, &$syncError)
 {
     $threadId = isset($current['thread_id']) ? trim((string)$current['thread_id']) : '';
     if ($threadId === '') {
@@ -627,7 +632,7 @@ function mbx_body_thread_fallback(mysqli $db, array $account, array $current, &$
         $date = mbx_date_label($candidate['mail_date']);
         return '<div class="mbx-thread-source">같은 주제 메일에서 표시 중: ' . mbx_h(trim($date . ' ' . $from)) . '</div>' . $candidateBody;
     }
-    $allMailBody = mbx_body_all_mail_fallback($account, $current, $syncError);
+    $allMailBody = mbx_body_all_mail_fallback($db, $account, $current, $syncError);
     if ($allMailBody !== '') {
         $cidMap = array();
         return $allMailBody;

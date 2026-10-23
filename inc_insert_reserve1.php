@@ -6,6 +6,7 @@ echo "</pre>";
 exit;
 */
     //include "include/inc_base.php";
+    require_once __DIR__ . '/include/reserve_change_log.php';
 	if (!function_exists('reserve_numeric_sum')) {
 		function reserve_numeric_sum($values) {
 			$total = 0;
@@ -1457,6 +1458,7 @@ exit;
 			  $rst5 = mysql_query($qry5,$dbConn);
 
 
+			   rcl_record($estimateCode, rcl_snapshot(''), 'create'); // 예약 변경 이력
 			   Misc::jvAlert("저장 완료!!!");
 			   if ($pricet == 1) {
 				   $sub = "15";
@@ -1477,6 +1479,7 @@ exit;
 				//exit;
 
 				$reserve_info2 = getReserveInfo($estimateCode);
+				$rcl_before = rcl_snapshot($estimateCode); // 예약 변경 이력 (저장 전 상태)
 				$qry6_chk = "select seq_no from payment_history 
 									where
 									reserveCode = '$estimateCode' && payment_status='READY' && pay_method = 'init'";
@@ -2886,6 +2889,7 @@ exit;
 								('$rand_id_air[$di]', '$estimateCode', now(), '$stdate_air[$di]', now(), '', '', 'USD', '$rp_trans_type', '$airsys', '$rp_payment', '', '$rc_air_memo', '$rp_seq_rand', '{$user_dbinfo['userid']}', now())", $dbConn);
 			   }
 			   //exit;
+			   rcl_record($estimateCode, $rcl_before, 'update'); // 예약 변경 이력
 			   Misc::jvAlert("저장 완료!!!");
 			   if ($pricet == 1) {
 				   $sub = "15";
@@ -2898,6 +2902,7 @@ exit;
 
 		}
     } else if ($mode == "paymentProcess") {
+			$rcl_before = rcl_snapshot($estimateCode); // 예약 변경 이력 (결제 전 상태)
 
 			  //payment history
 			   
@@ -3083,6 +3088,7 @@ exit;
 					  $rst6 = mysql_query($qry6,$dbConn);
 
 				}
+			   rcl_record($estimateCode, $rcl_before, 'payment', '결제 등록 $' . number_format((float)($paymentmethod == "creditcard" ? $amt : $lastpayamt), 2) . ' (' . $paymentmethod . ')');
 			   Misc::jvAlert("결제 완료!!!");
 			   if ($pricet == 1) {
 				   $sub = "15";
@@ -3135,6 +3141,7 @@ exit;
 			  //$tlastpay=$lastbalance - $rpay2;
 			  
 
+			  rcl_record($estimateCode, rcl_snapshot($estimateCode), 'refund', '환불신청 $' . number_format((float)$rpay2, 2) . ' (' . $paymentmethod2 . ')');
 			  Misc::jvAlert("환불신청 완료!!!");
 			  if ($pricet == 1) {
 				   $sub = "15";

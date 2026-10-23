@@ -461,28 +461,30 @@ final class MailboxSync
             }
             if ($lastUid <= 0) {
                 $uids = $client->uidSearch('ALL');
-                // 초기 동기화는 모든 폴더 동일하게 최신 MBX_INITIAL_SYNC_LIMIT 통만 가져온다.
-                // (inbox 를 MBX_INBOX_MAX_MESSAGES=5000 로 한 번에 받으면 100회 FETCH 로 7~8분이 걸려
-                //  set_time_limit/요청 타임아웃에 걸리고, 끝의 updateFolderState 에 도달 못 해 last_uid 가
-                //  0 으로 남아 매번 처음부터 다시 도는 무한 미완료 상태가 된다.)
-                // MBX_INBOX_MAX_MESSAGES 는 enforceInboxLimit 의 보관 상한으로만 사용한다.
-                $initialLimit = (int)MBX_INITIAL_SYNC_LIMIT;
-                if ($initialLimit > 0 && count($uids) > $initialLimit) {
-                    $uids = array_slice($uids, -$initialLimit);
-                }
             } else {
-                $uids = $client->uidSearch(($lastUid + 1) . ':*');
+                // 범위 앞에 UID 키워드가 있어야 UID 범위로 검색된다. "n:*" 만 보내면 메시지 순번으로
+                // 해석되어, UID 가 메일 수보다 큰 폴더(Gmail 대부분)에서는 항상 마지막 1통만 돌아온다.
+                $uids = $client->uidSearch('UID ' . ($lastUid + 1) . ':*');
+            }
+            // 한 번의 동기화는 모든 폴더 동일하게 최신 MBX_INITIAL_SYNC_LIMIT 통까지만 가져온다.
+            // (inbox 를 MBX_INBOX_MAX_MESSAGES=5000 로 한 번에 받으면 100회 FETCH 로 7~8분이 걸려
+            //  set_time_limit/요청 타임아웃에 걸리고, 끝의 updateFolderState 에 도달 못 해 last_uid 가
+            //  0 으로 남아 매번 처음부터 다시 도는 무한 미완료 상태가 된다.)
+            // 상한에 걸려 남은 메일·오래된 메일은 backfillFolder 가 다음 동기화부터 이어서 채운다.
+            $initialLimit = (int)MBX_INITIAL_SYNC_LIMIT;
+            if ($initialLimit > 0 && count($uids) > $initialLimit) {
+                $uids = array_slice($uids, -$initialLimit);
             }
 
             $newCount = 0;
             $maxUid = $lastUid;
+            $items = '(FLAGS ' . $this->gmailThreadItem() . 'RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO)] BODY.PEEK[TEXT]<0.4096>)';
             $chunks = array_chunk($uids, 50);
             foreach ($chunks as $chunk) {
                 if (!$chunk) {
                     continue;
                 }
                 $set = implode(',', $chunk);
-                $items = '(FLAGS ' . $this->gmailThreadItem() . 'RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO)] BODY.PEEK[TEXT]<0.4096>)';
                 $rows = $client->uidFetch($set, $items);
                 foreach ($rows as $uid => $fetch) {
                     // IMAP "(lastUid+1):*" can echo back the last existing message when
@@ -498,6 +500,8 @@ final class MailboxSync
                 }
             }
 
+            $budget = $initialLimit > 0 ? $initialLimit - $newCount : PHP_INT_MAX;
+            $newCount += $this->backfillFolder($client, $folderKey, (int)$status['exists'], $items, $budget);
             $this->syncRecentFlags($client, $folderKey);
             $this->syncMissingThreadIds($client, $folderKey);
             $this->syncMissingPreviews($client, $folderKey);
@@ -1090,6 +1094,64 @@ final class MailboxSync
         if ($ids) {
             $this->deleteLocalMessages($ids);
         }
+    }
+
+    // 증분 동기화(last_uid 이후)만으로는 한 번 상한에 걸려 건너뛴 메일·초기 상한 밖의 오래된 메일이
+    // 영영 채워지지 않고, 서버에서 사라진 오래된 행(삭제, Gmail 폴더 크기 제한 밖)은 남아서 열면
+    // 본문 오류가 난다. 서버 메일 수와 로컬 행 수가 어긋날 때만 UID 전체 목록으로 비교해
+    // 사라진 행은 지우고, 빠진 메일은 최신순으로 $budget 통까지 받는다(남은 건 다음 동기화가 이어 받음).
+    // 보관 대상은 enforceInboxLimit 과 같은 기준인 최신 MBX_INBOX_MAX_MESSAGES 통이다.
+    private function backfillFolder(ImapClient $client, $folderKey, $exists, $items, $budget)
+    {
+        $cap = defined('MBX_INBOX_MAX_MESSAGES') ? (int)MBX_INBOX_MAX_MESSAGES : 5000;
+        $want = $cap > 0 ? min((int)$exists, $cap) : (int)$exists;
+        $row = $this->fetchOne($this->stmt("SELECT COUNT(*) AS c FROM mailbox_messages WHERE account_id=? AND folder_key=?", 'is', array((int)$this->account['id'], $folderKey)));
+        $localCount = $row ? (int)$row['c'] : 0;
+        if ($localCount >= $want && $localCount <= (int)$exists) {
+            return 0;
+        }
+        $serverUids = $client->uidSearch('ALL');
+        if (!$serverUids && (int)$exists > 0) {
+            // 비정상 응답으로 로컬 행을 통째로 지우지 않도록 이번 회차는 건너뛴다.
+            return 0;
+        }
+        $onServer = array_flip($serverUids);
+        $have = array();
+        $goneIds = array();
+        $localRows = $this->fetchAll($this->stmt("SELECT id, uid FROM mailbox_messages WHERE account_id=? AND folder_key=?", 'is', array((int)$this->account['id'], $folderKey)));
+        foreach ($localRows as $localRow) {
+            if (isset($onServer[(int)$localRow['uid']])) {
+                $have[(int)$localRow['uid']] = true;
+            } else {
+                $goneIds[] = (int)$localRow['id'];
+            }
+        }
+        if ($goneIds) {
+            $this->deleteLocalMessages($goneIds);
+        }
+        if ($budget <= 0) {
+            return 0;
+        }
+        if ($cap > 0) {
+            $serverUids = array_slice($serverUids, -$cap);
+        }
+        $missing = array();
+        foreach (array_reverse($serverUids) as $uid) {
+            if (!isset($have[$uid])) {
+                $missing[] = $uid;
+                if (count($missing) >= $budget) {
+                    break;
+                }
+            }
+        }
+        $count = 0;
+        foreach (array_chunk($missing, 50) as $chunk) {
+            foreach ($client->uidFetch(implode(',', $chunk), $items) as $uid => $fetch) {
+                $this->saveHeaderRow($folderKey, (int)$uid, $fetch);
+                $count++;
+            }
+        }
+        return $count;
     }
 
     private function syncMissingPreviews(ImapClient $client, $folderKey)

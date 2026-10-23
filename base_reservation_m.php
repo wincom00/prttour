@@ -986,7 +986,7 @@
 						</ul>
 					</div>
 				</div>
-				<?php// if ($consultCode) {print_r($consult_info);} ?>
+				<?php // if ($consultCode) {print_r($consult_info);} ?>
 				<div class="row no-nav">
 					<div class="col-sm-6">
 						<ul class="pagination non-nav">
@@ -1005,6 +1005,7 @@
 							<button type="button" class="btn btn-xs btn-default js-prn" onClick="javascript:openwin('<?=$estimateCode?>')">영수증 출력</button>
 							<button type="button" class="btn btn-xs btn-default js-prn2" onClick="javascript:openwin2('<?=$estimateCode?>')">아웃바운드요청</button>
 							<button type="button" class="btn btn-default btn-xs js-addcopy" <?php if (!$estimateCode) {?>disabled  <?php } ?>>예약복사</button>
+							<a href="reserve_change_log.php?estimateCode=<?=urlencode($estimateCode)?>&division=<?=$division?>&pdx=<?=$pdx?>&sub=<?=$sub?>" target="_blank" class="btn btn-default btn-xs">변경이력</a>
 					  <?php } else { ?>
 					        <button type="button" class="btn btn-xs btn-default js-rr" onClick="go_submit()">예약접수</button>
 							

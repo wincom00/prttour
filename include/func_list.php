@@ -2511,7 +2511,10 @@ function credit_process($xType,$address,$zipcode,$card_num,$cvv2,$month,$year,$l
 		while($row1 = mysql_fetch_assoc($rst1))
 		{
 			
-				$content .= "<li class='dropdown'><a href='/".$row1['menu_link']."'><span class='{$row1['menu_icon']}'></span> {$row1['menu_name']}</a></li>";
+				// 하위 폴더(/mailbox 등)에서도 깨지지 않게 루트 기준. 전체 주소(https://..)는 그대로 둔다
+				$menuHref = adminMenuLink($row1['menu_link']);
+				if ($menuHref === '') { $menuHref = '/'; }
+				$content .= "<li class='dropdown'><a href='".$menuHref."'><span class='{$row1['menu_icon']}'></span> {$row1['menu_name']}</a></li>";
 			
 		}
 

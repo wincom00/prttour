@@ -319,14 +319,17 @@ if (!defined('MBX_COMMON_LOADED')) {
         return mbx_fetch_all_stmt(mbx_stmt($db, "SELECT * FROM mailbox_accounts WHERE owner_userid=? ORDER BY sort_order ASC, id ASC", 's', array(mbx_current_userid())));
     }
 
-    // 계정 가시성 조건. 비관리자 사용자가 볼 수 있는 계정은 오직
-    // 본인 소유(owner_userid) 이거나 공통 열람 대상으로 명시 지정된 경우뿐이다.
-    // (공통이라도 선택된 사람에게만 보이며, 전체 공개 폴백은 없다.)
-    // 반환된 조건의 물음표 개수만큼 현재 사용자 아이디를 두 번 바인딩해야 한다.
-    function mbx_visible_condition_sql()
+    // 계정 가시성 조건 array(sql, types, params).
+    // 공통이 아닌 계정은 소유자 본인만 볼 수 있다 (메일 관리자·admin 도 예외 없음).
+    // 공통 계정은 관리자면 전부, 그 외는 공통 열람 대상으로 명시 지정된 경우만 (전체 공개 폴백 없음).
+    function mbx_visible_condition()
     {
-        return "(owner_userid=? "
-            . "OR EXISTS (SELECT 1 FROM mailbox_account_owners o WHERE o.account_id=mailbox_accounts.id AND o.userid=?))";
+        $uid = mbx_current_userid();
+        if (mbx_is_admin()) {
+            return array("(owner_userid=? OR is_common=1)", 's', array($uid));
+        }
+        return array("(owner_userid=? "
+            . "OR (is_common=1 AND EXISTS (SELECT 1 FROM mailbox_account_owners o WHERE o.account_id=mailbox_accounts.id AND o.userid=?)))", 'ss', array($uid, $uid));
     }
 
     // 특정 공통 계정의 열람 대상 사용자 아이디 목록
@@ -360,13 +363,10 @@ if (!defined('MBX_COMMON_LOADED')) {
         }
     }
 
-    // 주어진 계정 행이 현재 사용자에게 열람 가능한지 판정한다(mbx_visible_condition_sql 과 동일한 규칙).
+    // 주어진 계정 행이 현재 사용자에게 열람 가능한지 판정한다(mbx_visible_condition 과 동일한 규칙).
     // account_id 로 직접 계정을 여는 API 진입점에서 소유/공통 권한을 강제하는 데 쓴다.
     function mbx_account_visible(mysqli $db, array $account)
     {
-        if (mbx_is_admin()) {
-            return true;
-        }
         $uid = mbx_current_userid();
         if ($uid === '') {
             return false;
@@ -374,19 +374,24 @@ if (!defined('MBX_COMMON_LOADED')) {
         if (isset($account['owner_userid']) && (string)$account['owner_userid'] === $uid) {
             return true;
         }
+        // 공통이 아닌 계정은 소유자 외에는 관리자라도 볼 수 없다
+        if (empty($account['is_common'])) {
+            return false;
+        }
+        if (mbx_is_admin()) {
+            return true;
+        }
         // 공통이라도 명시적으로 지정된 열람 대상에게만 보인다(전체 공개 없음).
         return in_array($uid, mbx_account_owner_ids($db, (int)$account['id']), true);
     }
 
-    // 현재 사용자가 볼 수 있는 계정만: 관리자는 전체, 그 외는 본인 소유 + 공통 열람 대상만
+    // 현재 사용자가 볼 수 있는 계정만 (규칙은 mbx_visible_condition). 관리자는 중지된 계정도 목록에 보인다.
     function mbx_visible_accounts(mysqli $db)
     {
         MailboxSync::ensureTables($db);
-        if (mbx_is_admin()) {
-            return mbx_fetch_all_stmt(mbx_stmt($db, "SELECT * FROM mailbox_accounts ORDER BY sort_order ASC, id ASC"));
-        }
-        $uid = mbx_current_userid();
-        return mbx_fetch_all_stmt(mbx_stmt($db, "SELECT * FROM mailbox_accounts WHERE is_active=1 AND " . mbx_visible_condition_sql() . " ORDER BY sort_order ASC, id ASC", 'ss', array($uid, $uid)));
+        list($cond, $types, $params) = mbx_visible_condition();
+        $active = mbx_is_admin() ? '' : 'is_active=1 AND ';
+        return mbx_fetch_all_stmt(mbx_stmt($db, "SELECT * FROM mailbox_accounts WHERE " . $active . $cond . " ORDER BY sort_order ASC, id ASC", $types, $params));
     }
 
     // 소유자 지정용: 로그인 가능한 직원(member_list) 목록
@@ -405,16 +410,8 @@ if (!defined('MBX_COMMON_LOADED')) {
     function mbx_current_account(mysqli $db)
     {
         MailboxSync::ensureTables($db);
-        if (mbx_is_admin()) {
-            $cond = "is_active=1";
-            $types = '';
-            $params = array();
-        } else {
-            $uid = mbx_current_userid();
-            $cond = "is_active=1 AND " . mbx_visible_condition_sql();
-            $types = 'ss';
-            $params = array($uid, $uid);
-        }
+        list($cond, $types, $params) = mbx_visible_condition();
+        $cond = "is_active=1 AND " . $cond;
         $cookieId = isset($_COOKIE['mbx_account_id']) ? (int)$_COOKIE['mbx_account_id'] : 0;
         if ($cookieId > 0) {
             $row = mbx_fetch_one_stmt(mbx_stmt($db, "SELECT * FROM mailbox_accounts WHERE id=? AND " . $cond, 'i' . $types, array_merge(array($cookieId), $params)));
@@ -489,6 +486,8 @@ if (!defined('MBX_COMMON_LOADED')) {
         return $plain;
     }
 
+    // 계정 설정 관리(OAuth 연결 등) 권한: 메일 관리자는 모든 계정, 그 외는 본인 소유만.
+    // 메일 열람 권한(mbx_account_visible)과는 별개다 — 관리자라도 남의 개인 계정 메일은 못 읽는다.
     function mbx_account_manage_allowed(array $account)
     {
         if (mbx_is_admin()) {

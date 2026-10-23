@@ -142,7 +142,7 @@
 								  <td colspan="3" align="left" height=200 valign=top><table width="98%" border="0" cellspacing="0" cellpadding="5">
 									  <tr> 
 										<td>
-										  <?= nl2br($content); ?>							
+										  <?php // 표 태그 앞 줄바꿈은 <br>로 바꾸지 않음 (표 위로 빈 줄이 밀려나는 현상 방지) ?><?= nl2br(preg_replace('~\s*\n\s*(?=</?(?:table|thead|tbody|tfoot|tr|th|td|caption|colgroup|col)\b)~i', '', $content)); ?>							
 										</td>
 									  </tr>
 									</table></td>
