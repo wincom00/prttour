@@ -238,8 +238,8 @@ function executeTestSend() {
         // 간단한 이메일 형식 검증
         var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         for (var i = 0; i < emails.length; i++) {
-            if (!emailRegex.test(emails['i'])) {
-                alert('유효하지 않은 이메일 주소가 있습니다: ' + emails['i']);
+            if (!emailRegex.test(emails[i])) {
+                alert('유효하지 않은 이메일 주소가 있습니다: ' + emails[i]);
                 return;
             }
         }

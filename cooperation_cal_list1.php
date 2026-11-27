@@ -72,7 +72,12 @@
      *  basedate=2 : 판매월 (reserve_info.revDate, rand_pay.rand_date)
      * =============================== */
     $dateCol    = ($basedate == "2") ? "b.revDate" : "b.stDate";
-    $payDateCol = ($basedate == "2") ? "rand_date" : "stDate";
+    // 수금(rand_pay)도 예약(reserve_info)의 출발월/판매월로 묶는다.
+    // rand_pay.stDate/rand_date 는 결제 당시 값(또는 거래일)이라 출발일 변경·판매월 기준에서 업체금액과 월이 어긋났음
+    // 상세화면(cooperation_cal_list2.php)도 reserve_info 날짜 기준이므로 동일 기준으로 맞춤
+    $payDateCol = $dateCol;
+    // 상세화면과 동일하게 PICKUP/SENDING 제외
+    $pcodeExclude = " AND b.p_code NOT IN ('PICKUP','SENDING')";
 
     /* =========================================================
      * [핵심 수정] CANCEL은 "예약 자체가 CANCEL이면" 무조건 제외
@@ -82,21 +87,25 @@
      * ========================================================= */
 
     /* ===============================
-     * [1] rand_company 월별 credit/debit 집계 (1쿼리)
+     * [1] rand_company 월별 credit/debit + 예약건수 집계 (1쿼리)
+     *  - 예약건수는 같은 FROM/WHERE 라 이 쿼리에서 함께 집계
      * =============================== */
     $mapCompany = array(); // [part_id][ym] = ['credit'=>, 'debit'=>]
+    $mapCnt = array();     // [part_id][ym] = cnt
     $sqlAggCompany = "
         SELECT
             a.part_id,
             DATE_FORMAT($dateCol, '%Y-%m') AS ym,
-            SUM(CASE WHEN a.money_type='credit' THEN a.amt ELSE 0 END) AS credit_sum,
-            SUM(CASE WHEN a.money_type='debit'  THEN a.amt ELSE 0 END) AS debit_sum
+            SUM(CASE WHEN a.money_type='credit' AND b.rev_status!='READY' THEN a.amt ELSE 0 END) AS credit_sum,
+            SUM(CASE WHEN a.money_type='debit'  AND b.rev_status!='READY' THEN a.amt ELSE 0 END) AS debit_sum,
+            COUNT(DISTINCT a.reserveCode) AS cnt
         FROM rand_company a
         JOIN reserve_info b ON a.reserveCode = b.reserveCode
         WHERE
             a.reserveCode IS NOT NULL
             AND b.parent='MAIN'
             AND b.rev_status!='CANCEL'
+            $pcodeExclude
             AND $dateCol >= '" . mysql_real_escape_string($minDate) . "'
             AND $dateCol <  '" . mysql_real_escape_string($maxNext) . "'
         GROUP BY a.part_id, ym
@@ -111,6 +120,8 @@
                 'credit' => (double)$r['credit_sum'],
                 'debit'  => (double)$r['debit_sum']
             );
+            if (!isset($mapCnt[$pid])) $mapCnt[$pid] = array();
+            $mapCnt[$pid][$ym] = (int)$r['cnt'];
         }
     }
 
@@ -124,7 +135,7 @@
     $sqlAggPay = "
         SELECT
             p.rand_id,
-            DATE_FORMAT(p.$payDateCol, '%Y-%m') AS ym,
+            DATE_FORMAT($payDateCol, '%Y-%m') AS ym,
             SUM(p.payment) AS pay_sum,
             COUNT(*) AS pay_cnt
         FROM rand_pay p
@@ -133,8 +144,10 @@
             p.reserveCode IS NOT NULL
             AND b.parent='MAIN'
             AND b.rev_status!='CANCEL'
-            AND p.$payDateCol >= '" . mysql_real_escape_string($minDate) . "'
-            AND p.$payDateCol <  '" . mysql_real_escape_string($maxNext) . "'
+            AND b.rev_status!='READY'
+            $pcodeExclude
+            AND $payDateCol >= '" . mysql_real_escape_string($minDate) . "'
+            AND $payDateCol <  '" . mysql_real_escape_string($maxNext) . "'
         GROUP BY p.rand_id, ym
     ";
     $rstAggPay = mysql_query($sqlAggPay);
@@ -149,35 +162,7 @@
         }
     }
 
-    /* ===============================
-     * [3] ⭐ 예약건수 집계 (1쿼리)
-     *  - CANCEL 제외
-     * =============================== */
-    $mapCnt = array(); // [part_id][ym] = cnt
-    $sqlAggCnt = "
-        SELECT
-            a.part_id,
-            DATE_FORMAT($dateCol, '%Y-%m') AS ym,
-            COUNT(DISTINCT a.reserveCode) AS cnt
-        FROM rand_company a
-        JOIN reserve_info b ON a.reserveCode = b.reserveCode
-        WHERE
-            a.reserveCode IS NOT NULL
-            AND b.parent='MAIN'
-            AND b.rev_status!='CANCEL'
-            AND $dateCol >= '" . mysql_real_escape_string($minDate) . "'
-            AND $dateCol <  '" . mysql_real_escape_string($maxNext) . "'
-        GROUP BY a.part_id, ym
-    ";
-    $rstAggCnt = mysql_query($sqlAggCnt);
-    if ($rstAggCnt) {
-        while ($r = mysql_fetch_assoc($rstAggCnt)) {
-            $pid = $r['part_id'];
-            $ym  = $r['ym'];
-            if (!isset($mapCnt[$pid])) $mapCnt[$pid] = array();
-            $mapCnt[$pid][$ym] = (int)$r['cnt'];
-        }
-    }
+    // [3] 예약건수 집계는 [1] 쿼리에 통합 (동일 FROM/WHERE 를 두 번 돌리던 것 제거)
 ?>
 <link rel="stylesheet" type="text/css" href="lib/datatables.css"/>
 
@@ -307,6 +292,7 @@
                                         // 원본 계산 로직 유지
                                         $tot_bal = (double)$credit + -(double)$debit;
                                         $tot_bal = $tot_bal + -($pay);
+                                        $tot_bal = round($tot_bal, 2); // 부동소수 오차(0.0000001 등)로 정산완료 대신 0.00/-0.00 이 찍히는 것 방지
 
                                         $creditTot = ($credit != 0) ? number_format($credit, 2) : "";
                                         $debitTot  = ($debit  != 0) ? number_format($debit,  2) : "";
@@ -319,8 +305,13 @@
 
                                         if (($tot_bal != 0) && ($tot_bal != "")) {
                                             $totBal = number_format($tot_bal, 2);
+                                        } else if ($has_cd && $has_pay) {
+                                            $totBal = "정산완료";
+                                        } else if ($cnt > 0 && !$has_cd) {
+                                            // 예약은 걸려 있는데 수금/지급 금액이 전부 0 → 누락 표시
+                                            $totBal = "<span style='color:#999'>금액미입력</span>";
                                         } else {
-                                            $totBal = ($has_cd && $has_pay) ? "정산완료" : "";
+                                            $totBal = "";
                                         }
 
                                         $bgCellColor = ($ym == $curYM) ? "#D4EFDF" : "#FFFFFF";

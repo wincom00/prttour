@@ -369,8 +369,8 @@ function credit_process($xType,$address,$zipcode,$card_num,$cvv2,$month,$year,$l
 		}
 
 		while($row1 = mysql_fetch_assoc($rst1)){
-			
-			$company_area = codebaseName($row1['company_area']);
+
+			$company_area = function_exists('codebaseNameCached') ? codebaseNameCached($row1['company_area']) : codebaseName($row1['company_area']);
 
 			if($rand_id == $row1['userid'])
 			{

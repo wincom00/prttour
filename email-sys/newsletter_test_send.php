@@ -61,12 +61,26 @@ if ($_POST['seq_no']) {
         $test_content .= '</div>';
         $test_content .= $newsletter['content'];
         
+        $last_error = '';
         foreach ($test_email_list as $email) {
-            if (mailsend_a($email, $test_subject, $test_content, $attachment1, $attachment2)) {
+            // mailsend_a()의 SMTPDebug 출력이 JSON 응답을 깨뜨리므로 버퍼로 받아 버린다
+            ob_start();
+            try {
+                $ok = mailsend_a($email, $test_subject, $test_content, '', '');
+            } catch (Throwable $e) {
+                $ok = $e->getMessage();
+            }
+            ob_end_clean();
+            if ($ok === true) {
                 $sent_count++;
             } else {
                 $failed_emails[] = $email;
+                $last_error = is_string($ok) ? $ok : '';
             }
+        }
+
+        if ($sent_count == 0) {
+            throw new Exception('메일 발송 실패 ' . $last_error);
         }
         
         // 테스트 발송 로그 기록 (옵션)

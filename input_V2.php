@@ -2541,7 +2541,7 @@ function setupDateValidation() {
                
                html += '<ul class="list-group">';
                for (var i = 0; i < files.length; i++) {
-                   var file = files['i'];
+                   var file = files[i];
                    var fileSizeMB = (file.size / 1024 / 1024).toFixed(2);
                    var fileExtension = file.name.split('.').pop().toLowerCase();
                    var iconClass = getFileIcon(fileExtension);

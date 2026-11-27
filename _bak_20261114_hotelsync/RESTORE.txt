@@ -1,0 +1,33 @@
+호텔 기간별 요금 + 호텔정산 자동화 (hellousa_intra 2026-11-05~14 작업분 이식) — 되돌리기 안내
+작업일 2026-11-14
+
+[0] 기능만 끄기
+    include/purun_func.php
+        if (!defined('HOTEL_RATE_AUTO')) define('HOTEL_RATE_AUTO', true);   ← false 로
+    hotel_rate 테이블이 없으면(setup_hotel_rate.php 실행 전) 자동으로 꺼져 있다.
+
+[1] 코드 완전 복원 (Git Bash, 프로젝트 루트에서)
+    B=_bak_20261114_hotelsync
+    cp -f $B/include/purun_func.php.bak include/purun_func.php
+    for f in hotel_cal2 hotel_save hotel_settle hotel_assign_m hotel_regi_m; do cp -f $B/$f.php.bak $f.php; done
+    rm -f hotel_autosettle.php update_cnt.php setup_hotel_rate.php tests/hotel_rate_check.php
+
+[2] DB 되돌리기 (setup_hotel_rate.php 를 실행했을 때만)
+    DROP TABLE IF EXISTS hotel_rate;
+    -- 자동정산으로 생겨서 담당자가 아직 저장 안 한 정산만 걷어내기 (필요할 때만)
+    -- DELETE s FROM hotel_settle s JOIN hotel_settlesum m ON m.grand_eCode=s.grand_eCode AND m.sub_eCode=s.sub_eCode WHERE m.status='AUTO';
+    -- DELETE e FROM hotel_settleetc e JOIN hotel_settlesum m ON m.grand_eCode=e.grand_eCode AND m.sub_eCode=e.sub_eCode WHERE m.status='AUTO';
+    -- DELETE FROM hotel_settlesum WHERE status='AUTO';
+
+[3] 바뀐 파일
+    수정 include/purun_func.php  getHotelStStatus(정산대기/정산확인) + hotelRateReady / getHotelRate / buildHotelAutoSettle /
+                                 hotelSettleState / deleteHotelSettle / saveHotelAutoSettle / syncHotelSettleFromAssign
+    수정 hotel_regi_m.php        호텔 수정화면 아래 '기간별 요금' 등록/수정/삭제
+    수정 hotel_assign_m.php      저장·삭제 시 호텔정산 자동반영, 방갯수 [업데이트] 버튼
+    수정 hotel_cal2.php          hellousa 최신본 기준: 객실요금 자동채움, 기타비용 단가 자동, 정산확인 버튼, CSRF
+    수정 hotel_save.php          hellousa 최신본 기준: 트랜잭션, 로그인/권한/CSRF, 저장=WAIT, 정산확인=DONE
+    수정 hotel_settle.php        체크박스 + 일괄 자동정산 패널 (기존 단일쿼리·기본 조회기간 유지)
+    신규 hotel_autosettle.php    일괄 자동정산 미리보기/저장/정산확인 AJAX
+    신규 update_cnt.php          방갯수 수정 AJAX
+    신규 setup_hotel_rate.php    1회용 hotel_rate 테이블 생성 (실행 후 삭제)
+    신규 tests/hotel_rate_check.php  CLI 검증 (로컬 127.0.0.1 prtadmindb, 롤백 — 서버 업로드 불필요)

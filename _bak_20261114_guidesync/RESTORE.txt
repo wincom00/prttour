@@ -1,0 +1,19 @@
+가이드정산 등록 (hellousa_intra 기준 동기화) — 되돌리기 안내
+작업일 2026-11-14  (같은 날 _bak_20261114_hotelsync 는 호텔 작업분, 섞지 말 것)
+
+[1] 코드 복원 (Git Bash, 프로젝트 루트에서)
+    B=_bak_20261114_guidesync
+    cp -f $B/include/purun_func.php.bak include/purun_func.php      ← 호텔 작업이 반영된 시점의 사본
+    for f in guide_settle guide_save1 guide_cal_my; do cp -f $B/$f.php.bak $f.php; done
+    rm -f tests/guide_save1_check.php
+    DB 변경 없음.
+
+[2] 바뀐 파일
+    include/purun_func.php  guideMasterPickOrderExpr() 추가, getGuideCode/getGuideStatus 가 '가장 확정된' 정산마스터 1건 사용,
+                            getGuideStatus 에 회계확인/대표이사확인/체크나감 표시
+    guide_settle.php        정산마스터 중복 시 목록 1행만 (wdate 기준 → 확정 우선순위), 상태칸에 회계/대표/체크 표시
+    guide_save1.php         로그인 필수, 가이드 계정은 본인 행사의 저장/삭제/제출/제출취소만, 제출완료 후 수정 차단,
+                            회계확인 전에만 제출취소, 다른 행사 정산코드 끼워넣기 차단
+    guide_cal_my.php        본인 배정 행사만 열람, [제출취소] 버튼, 메모 입력칸, 저장/제출 후 '나의 가이드정산'으로 이동,
+                            가이드 화면의 회계/대표확인 스크립트 제거, 프린트 링크 PHP8 오류 수정
+    tests/guide_save1_check.php  CLI 권한검사 검증 (로컬 127.0.0.1 prtadmindb, 롤백 — 서버 업로드 불필요)

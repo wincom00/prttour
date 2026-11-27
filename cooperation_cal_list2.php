@@ -24,23 +24,59 @@
 
 	if ($mode1 == "save") {
 
+		$calMemoEsc = mysql_real_escape_string($calMemo);
+		$bankEsc    = mysql_real_escape_string($bankSelect);
+		$payMethEsc = mysql_real_escape_string($paymentMethod);
+		$trDateEsc  = mysql_real_escape_string($calStartDate);
+		$savedCnt = 0;
+		$skipCnt  = 0;
+
 		for($i=0; $i<count($seqNo); $i++)
 		{
 			$s = $seqNo[$i];
+			$seqKey = (int)$seq[$s];
+			if ($seqKey <= 0) { $skipCnt++; continue; }
 
-			// ✅ 서버 방어: CANCEL/READY/이미정산건은 저장(정산)하지 않음
-			if ($sta[$s] == "CANCEL" || $sta[$s] == "READY" || $sta2[$s] == "SETTLEDONE") {
+			// ✅ 서버 방어: 화면 hidden 값이 아니라 DB 현재값으로 판단
+			//  - 새로고침(F5) 재전송 시 이미 SETTLEDONE 이므로 중복 입금 기록이 생기지 않음
+			//  - 금액/구분/날짜도 DB 값 사용 (행 정렬·페이지 이동으로 hidden 값이 섞여도 안전)
+			$qryChk = "select a.part_id, a.reserveCode, a.money_type, a.amt, a.status, b.rev_status, b.revDate, b.stDate
+						 from rand_company a
+						 join reserve_info b on b.reserveCode = a.reserveCode && b.parent = 'MAIN'
+						where a.seq_no = '$seqKey' && a.part_id = '".mysql_real_escape_string($randid[$s])."'
+						limit 1";
+			$rstChk = mysql_query($qryChk, $dbConn);
+			$cur = $rstChk ? mysql_fetch_assoc($rstChk) : false;
+
+			// ✅ CANCEL/READY/이미정산건은 저장(정산)하지 않음
+			if (!$cur || $cur['rev_status'] == "CANCEL" || $cur['rev_status'] == "READY" || trim($cur['status']) == "SETTLEDONE") {
+				$skipCnt++;
 				continue;
 			}
 
-			if ($sdivi[$s] == 'credit') {
-				$amt = $amta[$s];
+			// ✅ 이미 PAY(부분결제)로 들어온 금액은 빼고 남은 금액만 입금기록 → 부분결제 후 일괄정산 시 이중계상 방지
+			$rstPaid = mysql_query("select coalesce(sum(payment),0) as paid from rand_pay
+									 where reserveCode = '".mysql_real_escape_string($cur['reserveCode'])."' && seq_rand = '$seqKey'", $dbConn);
+			$paidRow = $rstPaid ? mysql_fetch_assoc($rstPaid) : array('paid' => 0);
+			$remain  = round((float)$cur['amt'] - abs((float)$paidRow['paid']), 2);
+
+			if ($cur['money_type'] == 'credit') {
+				$amt    = $cur['amt'];
+				$payAmt = $remain;
 			} else {
-				$amt = -($amta[$s]);
+				$amt    = -($cur['amt']);
+				$payAmt = -$remain;
 			}
 
-			$qry1= "insert into prtadmindb.rand_pay 
-											( 
+			$randid[$s]       = $cur['part_id'];
+			$sreserveCode[$s] = mysql_real_escape_string($cur['reserveCode']);
+			$rdate[$s]        = $cur['revDate'];
+			$sdate[$s]        = $cur['stDate'];
+			$sdivi[$s]        = $cur['money_type'];
+			$seq[$s]          = $seqKey;
+
+			if ($remain > 0) {
+			$qry1= "insert into prtadmindb.rand_pay
 											rand_id, 
 											reserveCode,
 											rand_date,
@@ -64,28 +100,31 @@
 											'$sreserveCode[$s]', 
 											'$rdate[$s]',
 											'$sdate[$s]',
-											'$calStartDate', 
-											'', 
-											'$bankSelect', 
-											'', 
-											'$sdivi[$s]', 
-											'$paymentMethod', 
-											'$amt', 
-											'', 
-											'$calMemo', 
+											'$trDateEsc',
+											'',
+											'$bankEsc',
+											'',
+											'$sdivi[$s]',
+											'$payMethEsc',
+											'$payAmt',
+											'',
+											'$calMemoEsc',
 											'{$user_dbinfo['userid']}',
 											'$seq[$s]',
 											now()
 											);";
 			$rst1 = mysql_query($qry1,$dbConn);
+			if (!$rst1) { $skipCnt++; continue; } // 입금기록 실패 시 상태도 바꾸지 않음
+			}
 
-			$qry2 = "update rand_company 
-						set cur_amt = '$amt' ,status='SETTLEDONE',settle_memo='$calMemo' 
-						where part_id = '$randid[$s]' && seq_no = '$seq[$s]'";
+			$qry2 = "update rand_company
+						set cur_amt = '$amt' ,status='SETTLEDONE',settle_memo='$calMemoEsc'
+						where part_id = '".mysql_real_escape_string($randid[$s])."' && seq_no = '$seqKey'";
 			$rst2 = mysql_query($qry2);
+			$savedCnt++;
 
 		}
-		Misc::jvAlert("저장 완료!!!");
+		Misc::jvAlert("저장 완료!!! (정산 {$savedCnt}건" . ($skipCnt > 0 ? ", 제외 {$skipCnt}건" : "") . ")");
 	}
 
 	function printsettle(){
@@ -114,10 +153,49 @@
 			$rst1 = mysql_query($qry1,$dbConn);
 			$k=0;
 
-			while($row1 = mysql_Fetch_assoc($rst1)){
+			/* =========================
+			 * ✅ 속도: 행마다 4~5번 돌던 조회를 미리 한 번에 읽는다
+			 *  - getReserveTrRepre : reserve_traveler 는 reserveCode 단독 인덱스가 없어 행마다 수만건 스캔
+			 *  - getPaymemo        : rand_pay 는 PK 외 인덱스가 없어 행마다 전체 스캔
+			 *  - getReserveInfo    : 위 조인(b.*)과 같은 행이라 재조회 불필요
+			 *  - getinfo_dbMember  : 접수자별 1회만 조회
+			 * ========================= */
+			$settleRows = array();
+			$revCodes   = array();
+			while($rst1 && ($row1 = mysql_fetch_assoc($rst1))){
+				$settleRows[] = $row1;
+				$revCodes[$row1['reserveCode']] = "'".mysql_real_escape_string($row1['reserveCode'])."'";
+			}
 
-				$recus = getReserveTrRepre($row1['reserveCode']);
-				$reserve_info = getReserveInfo($row1['reserveCode']);
+			// 대표고객 (getReserveTrRepre 와 동일: seqint=0 중 첫 행)
+			$repMap = array();
+			if (count($revCodes) > 0) {
+				$rstRep = mysql_query("select reserveCode, traveler_nm from reserve_traveler
+										where seqint = '0' && reserveCode in (".implode(",", $revCodes).")
+										order by seq_no asc", $dbConn);
+				while($rstRep && ($r = mysql_fetch_assoc($rstRep))){
+					if (!isset($repMap[$r['reserveCode']])) $repMap[$r['reserveCode']] = $r;
+				}
+			}
+
+			// 결제메모 (getPaymemo 와 동일: 첫 행의 set_memo) + 항목별 기결제 합계(선택금액 계산용)
+			$memoMap = array();
+			$paidMap = array();
+			$rstPm = mysql_query("select reserveCode, seq_rand, set_memo, payment from rand_pay
+								   where rand_id = '".mysql_real_escape_string($rand_id)."'
+								   order by seq_no asc", $dbConn);
+			while($rstPm && ($r = mysql_fetch_assoc($rstPm))){
+				$pmKey = $r['reserveCode']."|".$r['seq_rand'];
+				if (!isset($memoMap[$pmKey])) $memoMap[$pmKey] = $r['set_memo'];
+				$paidMap[$pmKey] = (isset($paidMap[$pmKey]) ? $paidMap[$pmKey] : 0) + (float)$r['payment'];
+			}
+
+			$memberCache = array();
+
+			foreach ($settleRows as $row1) {
+
+				$recus = isset($repMap[$row1['reserveCode']]) ? $repMap[$row1['reserveCode']] : array('traveler_nm' => '');
+				$reserve_info = $row1; // b.* (reserve_info, parent='MAIN') 가 이미 조인돼 있음
 
 				$rdate = $row1['revDate'];
 				$sdate = $row1['stDate'];
@@ -183,8 +261,6 @@
 						$pamt = "\${$row1['cur_amt']}";
 					}
 
-					$uinfo=getinfo_dbMember($row1['userid']);
-
 					switch($reserve_info['rev_status']) {
 						case "READY":
 							$status_msg = "PENDING";
@@ -199,23 +275,31 @@
 					}
 				}
 
-				$uinfo = $uinfo ? $uinfo : getinfo_dbMember($row1['userid']);
-				$paym  = getPaymemo($rand_id,$row1['reserveCode'],$row1['seqr']);
+				// 접수자: CANCEL 행도 자기 접수자를 표시 (기존엔 CANCEL 행에 직전 행 접수자가 찍혔음)
+				if (!array_key_exists($row1['userid'], $memberCache)) {
+					$memberCache[$row1['userid']] = getinfo_dbMember($row1['userid']);
+				}
+				$uinfo = $memberCache[$row1['userid']];
+				$pmKey = $row1['reserveCode']."|".$row1['seqr'];
+				$paym  = isset($memoMap[$pmKey]) ? $memoMap[$pmKey] : "";
+				$paidAmt = isset($paidMap[$pmKey]) ? abs($paidMap[$pmKey]) : 0;
 
+				// ✅ hidden 값은 행번호($k)를 키로 전송 → DataTables 정렬/검색/페이지 이동 후에도 체크한 행과 값이 어긋나지 않음
 				echo "<tr>
 							<td align='center'>
 								<input type='checkbox' name=seqNo[] id='seq_rno' value='$k' class='form-control' $chkDisabled $chkOnclick>
-								<input type=hidden name=amta[] value='{$row1['amt']}'>
-								<input type=hidden name=balamt[] value='{$row1['cur_amt']}'>
-								<input type=hidden name='seq[]' id='seqr' value='{$row1['seqr']}'>
-								<input type=hidden name='rdate[]' id='rdate' value='$rdate'>
-								<input type=hidden name='sdate[]' id='sdate' value='$sdate'>
+								<input type=hidden name='amta[$k]' value='{$row1['amt']}'>
+								<input type=hidden name='balamt[$k]' value='{$row1['cur_amt']}'>
+								<input type=hidden name='paidamt[$k]' value='$paidAmt'>
+								<input type=hidden name='seq[$k]' id='seqr' value='{$row1['seqr']}'>
+								<input type=hidden name='rdate[$k]' id='rdate' value='$rdate'>
+								<input type=hidden name='sdate[$k]' id='sdate' value='$sdate'>
 							</td>
 							<td align='center'>
 								$rdate<br/>{$row1['reserveCode']}
-								<input type=hidden name='sreserveCode[]' id='sreserveCode' value='{$row1['reserveCode']}'>
-								<input type=hidden name='sdivi[]' id='sdivi' value='{$row1['money_type']}'>
-								<input type=hidden name='randid[]' id='randid' value='{$row1['part_id']}'>
+								<input type=hidden name='sreserveCode[$k]' id='sreserveCode' value='{$row1['reserveCode']}'>
+								<input type=hidden name='sdivi[$k]' id='sdivi' value='{$row1['money_type']}'>
+								<input type=hidden name='randid[$k]' id='randid' value='{$row1['part_id']}'>
 							</td>
 							<td align='center'>{$row1['p_cnt']}</td>
 							<td>{$row1['p_name']}<br/>{$row1['stDate']}~{$row1['edDate']}</td>
@@ -227,11 +311,11 @@
 							<td align='center'>{$uinfo['kor_name']}</td>
 							<td align='center'>
 								$status_msg
-								<input type=hidden name='sta[]' id='sta' value='{$reserve_info['rev_status']}'>
-								<input type=hidden name='sta2[]' id='sta2' value='{$row1['status']}'>
+								<input type=hidden name='sta[$k]' id='sta' value='{$reserve_info['rev_status']}'>
+								<input type=hidden name='sta2[$k]' id='sta2' value='{$row1['status']}'>
 							</td>
 							<td>
-								<input type=hidden name='pmemo[]' id='pmemo' value='{$row1['p_memo']}'>
+								<input type=hidden name='pmemo[$k]' id='pmemo' value='{$row1['p_memo']}'>
 								{$row1['p_memo']}<br>{$row1['settle_memo']}<br>$paym
 							</td>
 							<td align='center'>
@@ -497,6 +581,9 @@
     <?php include "include/side_m.php" ?>
 
     <script>
+		var oTable = null;      // 정산 DataTable (GoCheck/전체선택/전송에서 모든 페이지 행 접근용)
+		var frmbbAction = "";   // 정산 폼 원래 action (인보이스 출력 후 복구용)
+
 		$(document).ready(function () {
 
 			$('.tourdate1').datepicker({
@@ -512,81 +599,37 @@
 				autoclose: true
 			});
 
-            var oTable = $('.js-settleTable').dataTable({
+            oTable = $('.js-settleTable').dataTable({
 				stateSave: true,
 				pageLength: 100,
 				dom: 'Bfrtip',
 				buttons: ['copy', 'csv', 'excel', 'print']
 			});
+			frmbbAction = $("#frmbb").attr("action");
 
-			var allPages = oTable.fnGetNodes();
-
+			// 전체선택: 현재 페이지 행 중 일괄정산 대상(CANCEL/PENDING/정산완료 제외)만 체크
 			$('body').on('click', '#selectAll', function () {
-			   var FormChkObj = document.getElementsByName("seqNo[]");
-			   var FormamtObj = document.getElementsByName("amta[]");
-			   var FormstaObj = document.getElementsByName("sta[]");
-			   var FormstaObj2 = document.getElementsByName("sta2[]");
-			   var FormdivObj = document.getElementsByName("sdivi[]");
-
-			   var camt = 0;
-			   var damt = 0;
-			   var csumamt = 0;
-			   var dsumamt = 0;
-			   var csumamt1 = 0;
-			   var dsumamt1 = 0;
-			   var chklength = $("input[name='seqNo[]']").length;
-
-			   csumamt = parseFloat($("input[name='depositAmount1']").val());
-			   dsumamt = parseFloat($("input[name='spendAmount1']").val());
-
-			   for(var k=0;k < parseInt(chklength);k++)
-			   {
-					// ✅ CANCEL은 무조건 제외 + READY 제외 + 정산완료 제외
-					if ((FormstaObj['k'].value != "CANCEL") && (FormstaObj2['k'].value != "SETTLEDONE") && (FormstaObj['k'].value != "READY"))
-					{
-					   if(FormChkObj['k'].checked == false){
-							camt=parseFloat(FormamtObj['k'].value);
-							damt=parseFloat(FormamtObj['k'].value);
-							if (FormdivObj['k'].value == "credit")
-							{
-								csumamt1 = csumamt1 + camt;
-								$("input[name='depositAmount1']").val(csumamt1);
-							} else {
-								dsumamt1 = dsumamt1 + damt;
-								$("input[name='spendAmount1']").val(dsumamt1);
-							}
-							FormChkObj['k'].checked = true;
-
-					   } else {
-							if (FormdivObj['k'].value == "credit")
-							{
-								camt=parseFloat(FormamtObj['k'].value);
-								if (csumamt >=0) csumamt1 = csumamt - camt;
-								else csumamt1 = 0;
-
-								$("input[name='depositAmount1']").val(csumamt1);
-							} else {
-								damt=parseFloat(FormamtObj['k'].value);
-								if (dsumamt >=0) dsumamt1 = dsumamt -  damt;
-								else dsumamt1 = 0;
-
-								$("input[name='spendAmount1']").val(dsumamt1);
-							}
-							FormChkObj['k'].checked = false;
-					   }
-
-					} else {
-						FormChkObj['k'].checked = false;
-					}
-			   }
+				var on = this.checked;
+				$(".js-settleTable tbody input[name='seqNo[]']").each(function () {
+					this.checked = on && !this.disabled && isSettleTarget($(this).closest('tr'));
+				});
+				calcSelected();
 			})
 
 			$(".dataTables_length").css({ "display" :"none" });
 
 			$('body').on('click', '.js-batch', function () {
+				if (oTable.$("input[name='seqNo[]']:checked").length == 0) {
+					alert("정산할 항목을 선택하세요.");
+					return;
+				}
 				if (confirm("일괄정산 하시겠습니까?"))
 				{
+					var f = document.frmbb;
+					f.target = "";
+					f.action = frmbbAction; // 인보이스 출력 후에도 정산은 이 화면으로 전송
 					$("#mode1").val("save");
+					appendOffPageChecked(f);
 				    $("#frmbb").submit();
 				}
 			})
@@ -613,24 +656,24 @@
 
 				var s_date1 = $("#stm").val();
 				var s_date2 = $("#EndYMD").val();
-				var FormChkObj = document.getElementsByName("seqNo[]");
-				var FormstaObj = document.getElementsByName("sta[]");
-				for (var orderidx = 0; orderidx<FormChkObj.length; orderidx++) {
-					if (FormChkObj['orderidx'].checked==true) {
-						if ((FormstaObj['orderidx'].value == 'CANCEL')) {
-							alert('선택하신 항목중 취소된 정산이 있습니다.확인후 다시하세요!!');
-							FormChkObj['orderidx'].setFocus;
-							return;
-						 }
-					}
+				var hasCancel = false;
+				oTable.$("input[name='seqNo[]']:checked").each(function () {
+					if ($(this).closest('tr').find("input[name^='sta[']").val() == 'CANCEL') hasCancel = true;
+				});
+				if (hasCancel) {
+					alert('선택하신 항목중 취소된 정산이 있습니다.확인후 다시하세요!!');
+					return;
 				}
 				if (confirm("인보이스를 출력 하시겠습니까?"))
 				{
+					appendOffPageChecked(f);
 					f.target = "invoice";
 					f.action = "in.php?rand_id=" + rand_id + "&s_date1=" + s_date1 + "&s_date2=" + s_date2+"";
 					popup= window.open("","invoice","width=900,height=600,scrollbars=1");
 					popup.focus();
 					f.submit();
+					f.target = "";
+					f.action = frmbbAction;
 				}
 			})
 
@@ -643,57 +686,40 @@
 		   window.open("paysettle.php?rand_id="+randid+"&seqNo="+seqr+"&rev="+rev+"&rdate="+rdate+"&sdate="+sdate,winName,"width=800,height=600,scrollbars=1");
 	    }
 
+		// 일괄정산 대상: CANCEL / PENDING(READY) / 정산완료 제외 (서버도 DB 기준으로 동일하게 제외)
+		function isSettleTarget($tr) {
+			var sta  = $tr.find("input[name^='sta[']").val();
+			var sta2 = $.trim($tr.find("input[name^='sta2[']").val());
+			return (sta != "CANCEL" && sta != "READY" && sta2 != "SETTLEDONE");
+		}
+
+		// 선택입금/지출예정금액: 모든 페이지의 체크된 행으로 매번 다시 계산 (이미 PAY 한 금액은 빼고 잔액만)
+		function calcSelected() {
+			var csum = 0, dsum = 0;
+			oTable.$("input[name='seqNo[]']:checked").each(function () {
+				var $tr = $(this).closest('tr');
+				if (!isSettleTarget($tr)) return;
+				var remain = (parseFloat($tr.find("input[name^='amta[']").val()) || 0) - (parseFloat($tr.find("input[name^='paidamt[']").val()) || 0);
+				if (remain <= 0) return;
+				if ($tr.find("input[name^='sdivi[']").val() == "credit") csum += remain; else dsum += remain;
+			});
+			$("input[name='depositAmount1']").val(csum.toFixed(2));
+			$("input[name='spendAmount1']").val(dsum.toFixed(2));
+		}
+
+		// DataTables 는 현재 페이지 행만 화면(DOM)에 두므로, 다른 페이지에서 체크한 행도 같이 전송되도록 hidden 으로 복사
+		function appendOffPageChecked(form) {
+			$(form).find('.js-offpage').remove();
+			oTable.$("input[name='seqNo[]']:checked").each(function () {
+				if ($.contains(document.documentElement, this)) return;
+				$(this).closest('tr').find('input').each(function () {
+					$('<input type="hidden" class="js-offpage">').attr('name', this.name).val(this.value).appendTo(form);
+				});
+			});
+		}
+
 		function GoCheck(k) {
-		   var FormChkObj = document.getElementsByName("seqNo[]");
-		   var FormamtObj = document.getElementsByName("amta[]");
-		   var FormstaObj = document.getElementsByName("sta[]");
-		   var FormstaObj2 = document.getElementsByName("sta2[]");
-		   var FormdivObj = document.getElementsByName("sdivi[]");
-
-		   var camt = 0;
-		   var damt = 0;
-		   var csumamt = 0;
-		   var dsumamt = 0;
-		   var csumamt1 = 0;
-		   var dsumamt1 = 0;
-		   csumamt = parseFloat($("input[name='depositAmount1']").val());
-		   dsumamt = parseFloat($("input[name='spendAmount1']").val());
-
-	       if ((FormstaObj['k'].value != "CANCEL") && (FormstaObj2['k'].value != "SETTLEDONE") && (FormstaObj['k'].value != "READY"))
-			{
-			   if(FormChkObj['k'].checked == true){
-					camt=parseFloat(FormamtObj['k'].value);
-					damt=parseFloat(FormamtObj['k'].value);
-					if (FormdivObj['k'].value == "credit")
-					{
-						csumamt1 = csumamt + camt;
-						$("input[name='depositAmount1']").val(csumamt1);
-					} else {
-						dsumamt1 = dsumamt + damt;
-						$("input[name='spendAmount1']").val(dsumamt1);
-					}
-					FormChkObj['k'].checked = true;
-
-			   } else {
-				    if (FormdivObj['k'].value == "credit")
-					{
-						camt=parseFloat(FormamtObj['k'].value);
-						if (csumamt >=0) csumamt1 = csumamt - camt;
-						else csumamt1 = 0;
-
-						$("input[name='depositAmount1']").val(csumamt1);
-					} else {
-						damt=parseFloat(FormamtObj['k'].value);
-						if (dsumamt >=0) dsumamt1 = dsumamt -  damt;
-						else dsumamt1 = 0;
-
-						$("input[name='spendAmount1']").val(dsumamt1);
-					}
-					FormChkObj['k'].checked = false;
-			   }
-			} else {
-				FormChkObj['k'].checked = false;
-			}
+			calcSelected();
 	    }
 	</script>
     </body>

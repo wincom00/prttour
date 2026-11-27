@@ -915,104 +915,28 @@ exit;
 						//print_r($a_qry1);
 						
 						
-						$seqtmp2=$seqtmp+1;
-						//$totamt=$a_amt[$k];
-						if ($a_settle_type[$k]==1) {
-						    $totamt=$a_air_amt[$k];
-						} else {
-							$totamt=-($a_amt[$k]);
+						/* 항공발권 → rand_company + rand_pay (신규 예약)
+						 *  - 수정저장 블록(아래 "rand_company(항공발권) + rand_pay(발권 입금)")과 같은 규칙으로 기록
+						 *  - 예전: money_type='debit' 고정 + 음수금액 + READY + rand_pay.seq_rand 에 임시번호($seqtmp2)
+						 *          → 정산 화면에서 부호가 뒤집히고 입금이 행에 안 묶여 잔액이 어긋났음
+						 *  - 규칙: amt 는 항상 양수, 항공수익(+)=credit / 손실(-)=debit, cur_amt·payment 는 debit 이면 음수
+						 */
+						$rc_air_raw    = -($a_air_amt[$k]);
+						$rc_money_type = ($rc_air_raw < 0) ? 'credit' : 'debit';
+						$rc_air_abs    = abs($rc_air_raw);
+						$rc_air_signed = ($rc_money_type == 'debit') ? -$rc_air_abs : $rc_air_abs;
+						$rc_air_memo   = "$pnrnum[$k]:$rpnrnum[$k]-발권합계:$a_airline_amt[$k]";
 
-						}
-						if ($a_settle_type[$k]==1) {
-						$history_qry1 = "insert into rand_pay 
-																(
-																rand_id, 
-																reserveCode, 
-																rand_date, 
-																stDate, 
-																tr_date, 
-																tr_type, 
-																tr_bank, 
-																trans_rate, 
-																trans_type, 
-																pay_method, 
-																payment, 
-																r_payment, 
-																set_memo, 
-																seq_rand, 
-																u_id, 
-																wdate
-																)
-																values
-																( 
-																'$rand_id_air[$k]', 
-																'$estimateCode', 
-																now(), 
-																'$stdate_air[$k]', 
-																now(), 
-																'', 
-																'', 
-																'USD', 
-																'credit', 
-																'$airsys', 
-																'$totamt', 
-																'', 
-																'$pnrnum[$k]:$rpnrnum[$k]-발권합계:$a_airline_amt[$k]', 
-																'$seqtmp2', 
-																'{$user_dbinfo['userid']}', 
-																now()
-																);";
-						//print_r($history_qry1);
+						mysql_query("INSERT INTO rand_company
+									(reserveCode, part_area, part_id, money_type, base_rate, amt, cur_amt, tr_date, p_memo, status, settle_memo, u_id, rand_date, wdate)
+									VALUES
+									('$estimateCode', '', '$rand_id_air[$k]', '$rc_money_type', 'USD', '$rc_air_abs', '$rc_air_signed', '$airdate[$k]', '항공발권', 'SETTLEDONE', '$rc_air_memo', '{$user_dbinfo['userid']}', '$stdate_air[$k]', now())", $dbConn);
+						$rp_seq_rand = mysql_insert_id($dbConn);
 
-						$history_rst1 = mysql_query($history_qry1);
-						}
-						$balamt=$totamt;
-						
-						$totamt=-($a_air_amt[$k]);
-					   //echo $totamt."bl".$tmpamt;
-						$qry4="insert into rand_company 
-									( 
-									reserveCode, 
-									part_area, 
-									part_id, 
-									money_type, 
-									base_rate, 
-									amt,
-									cur_amt,
-									tr_date,
-									p_memo,
-									status,
-									settle_memo,
-									u_id, 
-									rand_date,
-									wdate
-									)
-									values
-									(
-									'$estimateCode', 
-									'', 
-									'$rand_id_air[$k]', 
-									'debit', 
-									'USD', 
-									'$totamt',
-									'0',
-									'$airdate[$k]',
-									'항공발권',
-									'READY',
-									'$pnrnum[$k]:$rpnrnum[$k]-발권합계:$a_airline_amt[$k]',
-									'{$user_dbinfo['userid']}',
-									'$stdate_air[$k]',
-									now()
-									);";
-						$rst4 = mysql_query($qry4,$dbConn);
-						if ($a_settle_type[$k]==1) {
-							$qry1 = "update rand_company set cur_amt = '$balamt' ,status='DONE'
-									 where part_id='$rand_id_air[$k]' && reserveCode = '$estimateCode' && settle_memo like '%$pnrnum[$k]%'";
-
-							$rst1 = mysql_query($qry1);	
-							
-							//exit;
-						}
+						mysql_query("INSERT INTO rand_pay
+									(rand_id, reserveCode, rand_date, stDate, tr_date, tr_type, tr_bank, trans_rate, trans_type, pay_method, payment, r_payment, set_memo, seq_rand, u_id, wdate)
+									VALUES
+									('$rand_id_air[$k]', '$estimateCode', now(), '$stdate_air[$k]', now(), '', '', 'USD', '$rc_money_type', '$airsys', '$rc_air_signed', '', '$rc_air_memo', '$rp_seq_rand', '{$user_dbinfo['userid']}', now())", $dbConn);
 						
 
 						$totamt = 0;
@@ -2658,84 +2582,93 @@ exit;
 					);
 			   }
 
-			   $qryc = "delete from rand_company where reserveCode = '$estimateCode' && money_type='credit' && p_memo !='항공발권'";
-			   $rstc = mysql_query($qryc,$dbConn);
-			   for ($ci=0; $ci<count($collect_company_list); $ci++) {
-					$part_id = $collect_company_list[$ci]["part_id"];
-					$part_area = addslashes($collect_company_list[$ci]["part_area"]);
-					$amt = $collect_company_list[$ci]["amt"];
-					$memo = addslashes($collect_company_list[$ci]["memo"]);
-					$qry4="insert into rand_company 
-										( 
-										reserveCode, 
-										part_area, 
-										part_id, 
-										money_type, 
-										base_rate, 
-										amt, 
-										tr_date,
-										p_memo,
-										status,
-										u_id, 
-										rand_date,
-										wdate
-										)
-										values
-										(
-										'$estimateCode', 
-										'$part_area', 
-										'$part_id', 
-										'credit', 
-										'$brate', 
-										'$amt', 
-										'$startDate', 
-										'$memo',
-										'READY',
-										'{$user_dbinfo['userid']}', 
-										'$startDate',
-										now()
-										);";
-					$rst4 = mysql_query($qry4,$dbConn);
-			   }
+			   /* =========================================================
+			    * 수금/지급 업체 (rand_company) 저장
+			    *  - 예전: 전부 DELETE 후 READY 로 재INSERT → seq_no 가 바뀌어 기존 입금기록(rand_pay.seq_rand)이 고아가 되고
+			    *          정산완료 건이 미정산으로 다시 떠서 이중 입금기록이 생겼음
+			    *  - 지금: 같은 업체 행은 UPDATE 로 보존(정산상태·cur_amt·입금기록 유지), 새 업체만 INSERT,
+			    *          화면에서 빠진 행은 정산·입금기록이 없는 경우에만 DELETE
+			    *  - 정산완료 후 금액이 바뀌면 READY 로 되돌려 차액 정산이 가능하게 함 (입금기록은 그대로)
+			    * ========================================================= */
+			   foreach (array('credit' => $collect_company_list, 'debit' => $pay_company_list) as $rc_mtype => $rc_list) {
 
-			   $qryc = "delete from rand_company where reserveCode = '$estimateCode' && money_type='debit' && p_memo !='항공발권'";
-			   $rstc = mysql_query($qryc,$dbConn);
-			   for ($di=0; $di<count($pay_company_list); $di++) {
-					$part_id = $pay_company_list[$di]["part_id"];
-					$part_area = addslashes($pay_company_list[$di]["part_area"]);
-					$amt = $pay_company_list[$di]["amt"];
-					$memo = addslashes($pay_company_list[$di]["memo"]);
-					$qry4="insert into rand_company 
-										( 
-										reserveCode, 
-										part_area, 
-										part_id, 
-										money_type, 
-										base_rate, 
-										amt, 
-										tr_date,
-										p_memo,
-										status,
-										u_id, 
-										rand_date,
-										wdate
-										)
-										values
-										(
-										'$estimateCode', 
-										'$part_area', 
-										'$part_id', 
-										'debit', 
-										'$brate', 
-										'$amt', 
-										'$startDate',
-										'$memo',
-										'READY',
-										'{$user_dbinfo['userid']}', 
-										'$startDate',
-										now()
-										);";
-					$rst4 = mysql_query($qry4,$dbConn);
+					$rc_exist = array();
+					$rstE = mysql_query("select seq_no, part_id, status, cur_amt from rand_company
+										  where reserveCode = '$estimateCode' && money_type='$rc_mtype' && p_memo !='항공발권'
+										  order by seq_no asc", $dbConn);
+					while ($rstE && ($er = mysql_fetch_assoc($rstE))) $rc_exist[] = $er;
+					$rc_used = array();
+
+					foreach ($rc_list as $cl) {
+						$part_id   = $cl["part_id"];
+						$part_area = addslashes($cl["part_area"]);
+						$amt       = $cl["amt"];
+						$memo      = addslashes($cl["memo"]);
+
+						$hit = null;
+						foreach ($rc_exist as $ei => $er) {
+							if (!isset($rc_used[$ei]) && $er['part_id'] == $part_id) { $hit = $ei; break; }
+						}
+
+						if ($hit !== null) {
+							$rc_used[$hit] = true;
+							$er = $rc_exist[$hit];
+							$statusSql = "";
+							if (trim($er['status']) == 'SETTLEDONE' && round(abs((float)$er['cur_amt']), 2) != round((float)$amt, 2)) {
+								$statusSql = ", status='READY'";
+							}
+							$qry4 = "update rand_company
+										set part_area = '$part_area',
+											amt = '$amt',
+											tr_date = '$startDate',
+											p_memo = '$memo',
+											u_id = '{$user_dbinfo['userid']}',
+											rand_date = '$startDate',
+											wdate = now()
+											$statusSql
+										where seq_no = '{$er['seq_no']}'";
+						} else {
+							$qry4="insert into rand_company
+												(
+												reserveCode,
+												part_area,
+												part_id,
+												money_type,
+												base_rate,
+												amt,
+												tr_date,
+												p_memo,
+												status,
+												u_id,
+												rand_date,
+												wdate
+												)
+												values
+												(
+												'$estimateCode',
+												'$part_area',
+												'$part_id',
+												'$rc_mtype',
+												'$brate',
+												'$amt',
+												'$startDate',
+												'$memo',
+												'READY',
+												'{$user_dbinfo['userid']}',
+												'$startDate',
+												now()
+												);";
+						}
+						$rst4 = mysql_query($qry4,$dbConn);
+					}
+
+					// 화면에서 빠진 행: 정산 안 됐고 입금기록도 없을 때만 삭제 (정산된 행은 업체별정산 상세의 RESET 후 제거)
+					foreach ($rc_exist as $ei => $er) {
+						if (isset($rc_used[$ei]) || trim($er['status']) == 'SETTLEDONE') continue;
+						$rstP = mysql_query("select count(*) from rand_pay where seq_rand = '{$er['seq_no']}'", $dbConn);
+						if ($rstP && mysql_result($rstP, 0, 0) > 0) continue;
+						mysql_query("delete from rand_company where seq_no = '{$er['seq_no']}'", $dbConn);
+					}
 			   }
 			   //항공정보
 			   $pre_airline_qry2 = "delete from reserve_airline_pnr where reserveCode = '$estimateCode'";
@@ -2859,34 +2792,90 @@ exit;
 			   // rand_company(항공발권) 삭제
 			   $cruise_write_userid = isset($user_dbinfo['userid']) ? $user_dbinfo['userid'] : $userid;
 			   reserve_save_cruise_entries($estimateCode, $cruise_write_userid);
-			   mysql_query("DELETE FROM rand_company WHERE reserveCode='$estimateCode' AND p_memo='항공발권'", $dbConn);
-			    // rand_company(항공발권) 삭제
-			   mysql_query("DELETE FROM rand_pay WHERE reserveCode='$estimateCode' AND set_memo like'%발권합계%'", $dbConn);
-			   // rand_company + rand_pay 한 루프에서 처리
+			   /* =========================================================
+			    * rand_company(항공발권) + rand_pay(발권 입금)
+			    *  - 예전: 전부 DELETE 후 재INSERT → seq_no 가 바뀌어 예전 형식 입금기록(메모=PNR, '발권합계' 없음)이
+			    *          고아로 남고 새 입금이 또 생겨 업체별정산 요약에 이중계상(잔액 음수)됐음
+			    *  - 지금: 같은 PNR 행은 UPDATE 로 보존(seq_no 유지), 묶인 발권 입금기록도 UPDATE,
+			    *          화면에서 빠진 PNR 만 행 + 발권 입금기록 삭제 (수동 PAY 기록은 남김)
+			    * ========================================================= */
+			   $air_exist = array();
+			   $rstA = mysql_query("SELECT seq_no, settle_memo FROM rand_company WHERE reserveCode='$estimateCode' AND p_memo='항공발권' ORDER BY seq_no ASC", $dbConn);
+			   while ($rstA && ($ar = mysql_fetch_assoc($rstA))) $air_exist[] = $ar;
+			   $air_used = array();
+
+			   // 이 예약의 시스템 발권 입금기록 전부 (새 형식 '발권합계' / 옛 형식 airsys·임시 seq_rand 포함) — PNR 로 행에 다시 묶고, 남는 건 삭제
+			   $air_pays = array();
+			   $rstAP = mysql_query("SELECT seq_no, seq_rand, set_memo FROM rand_pay
+									  WHERE reserveCode='$estimateCode' AND (set_memo LIKE '%발권합계%' OR pay_method='airsys')
+									  ORDER BY (set_memo LIKE '%발권합계%') DESC, seq_no ASC", $dbConn);
+			   while ($rstAP && ($pr = mysql_fetch_assoc($rstAP))) $air_pays[] = $pr;
+			   $air_pay_used = array();
+
 			   for ($di=0; $di<count($pnrnum); $di++) {
 					if (!$pnrnum[$di]) continue;
 
-					$rc_air_raw     = -($a_air_amt[$di]);
-					$rc_money_type  = ($rc_air_raw < 0) ? 'credit' : 'debit';
-					$rc_air_amt     = ($rc_money_type == 'debit') ? -abs($rc_air_raw) : abs($rc_air_raw);
-					$rc_air_memo    = "$pnrnum[$di]:$rpnrnum[$di]-발권합계:$a_airline_amt[$di]";
+					// 규칙: amt 는 항상 양수, 항공수익(+)=credit / 손실(-)=debit, cur_amt·payment 는 debit 이면 음수 (일반 수금/지급 행과 동일)
+					$rc_air_raw    = -($a_air_amt[$di]);
+					$rc_money_type = ($rc_air_raw < 0) ? 'credit' : 'debit';
+					$rc_air_abs    = abs($rc_air_raw);
+					$rc_air_signed = ($rc_money_type == 'debit') ? -$rc_air_abs : $rc_air_abs;
+					$rc_air_memo   = "$pnrnum[$di]:$rpnrnum[$di]-발권합계:$a_airline_amt[$di]";
 
-					// rand_company 삽입
-					mysql_query("INSERT INTO rand_company
-								(reserveCode, part_area, part_id, money_type, base_rate, amt, cur_amt, tr_date, p_memo, status, settle_memo, u_id, rand_date, wdate)
-								VALUES
-								('$estimateCode', '', '$rand_id_air[$di]', '$rc_money_type', 'USD', '$rc_air_amt', '$rc_air_amt', '$airdate[$di]', '항공발권', 'SETTLEDONE', '$rc_air_memo', '{$user_dbinfo['userid']}', '$stdate_air[$di]', now())", $dbConn);
+					// 같은 PNR 의 기존 행 찾기 (settle_memo 가 'PNR:' 로 시작) — 같은 PNR 이 여러 줄이면 순서대로 짝지음
+					$hit = null;
+					foreach ($air_exist as $ai => $ar) {
+						if (!isset($air_used[$ai]) && strpos($ar['settle_memo'], "$pnrnum[$di]:") === 0) { $hit = $ai; break; }
+					}
 
-					$rp_seq_rand = mysql_insert_id($dbConn); // 방금 삽입된 seq_no
+					if ($hit !== null) {
+						$air_used[$hit] = true;
+						$rp_seq_rand = $air_exist[$hit]['seq_no'];
+						mysql_query("UPDATE rand_company
+									SET part_id='$rand_id_air[$di]', money_type='$rc_money_type', amt='$rc_air_abs', cur_amt='$rc_air_signed',
+										tr_date='$airdate[$di]', status='SETTLEDONE', settle_memo='$rc_air_memo',
+										u_id='{$user_dbinfo['userid']}', rand_date='$stdate_air[$di]', wdate=now()
+									WHERE seq_no='$rp_seq_rand'", $dbConn);
+					} else {
+						mysql_query("INSERT INTO rand_company
+									(reserveCode, part_area, part_id, money_type, base_rate, amt, cur_amt, tr_date, p_memo, status, settle_memo, u_id, rand_date, wdate)
+									VALUES
+									('$estimateCode', '', '$rand_id_air[$di]', '$rc_money_type', 'USD', '$rc_air_abs', '$rc_air_signed', '$airdate[$di]', '항공발권', 'SETTLEDONE', '$rc_air_memo', '{$user_dbinfo['userid']}', '$stdate_air[$di]', now())", $dbConn);
+						$rp_seq_rand = mysql_insert_id($dbConn); // 방금 삽입된 seq_no
+					}
 
-					// rand_pay trans_type: payment 음수=debit, 양수=credit
-					$rp_payment    = $rc_air_amt;
-					$rp_trans_type = ($rp_payment < 0) ? 'debit' : 'credit';
+					// 입금기록: 이 행(seq_rand)에 묶인 것 → 없으면 같은 PNR 의 안 묶인 것(옛 형식) → 없으면 INSERT
+					$payHit = null;
+					foreach ($air_pays as $pi => $pr) {
+						if (!isset($air_pay_used[$pi]) && $pr['seq_rand'] == $rp_seq_rand) { $payHit = $pi; break; }
+					}
+					if ($payHit === null) {
+						foreach ($air_pays as $pi => $pr) {
+							if (!isset($air_pay_used[$pi]) && strpos($pr['set_memo'], $pnrnum[$di]) === 0) { $payHit = $pi; break; }
+						}
+					}
+					if ($payHit !== null) {
+						$air_pay_used[$payHit] = true;
+						mysql_query("UPDATE rand_pay
+									SET rand_id='$rand_id_air[$di]', stDate='$stdate_air[$di]', trans_type='$rc_money_type', pay_method='$airsys',
+										payment='$rc_air_signed', set_memo='$rc_air_memo', seq_rand='$rp_seq_rand', u_id='{$user_dbinfo['userid']}', wdate=now()
+									WHERE seq_no='{$air_pays[$payHit]['seq_no']}'", $dbConn);
+					} else {
+						mysql_query("INSERT INTO rand_pay
+									(rand_id, reserveCode, rand_date, stDate, tr_date, tr_type, tr_bank, trans_rate, trans_type, pay_method, payment, r_payment, set_memo, seq_rand, u_id, wdate)
+									VALUES
+									('$rand_id_air[$di]', '$estimateCode', now(), '$stdate_air[$di]', now(), '', '', 'USD', '$rc_money_type', '$airsys', '$rc_air_signed', '', '$rc_air_memo', '$rp_seq_rand', '{$user_dbinfo['userid']}', now())", $dbConn);
+					}
+			   }
 
-					mysql_query("INSERT INTO rand_pay
-								(rand_id, reserveCode, rand_date, stDate, tr_date, tr_type, tr_bank, trans_rate, trans_type, pay_method, payment, r_payment, set_memo, seq_rand, u_id, wdate)
-								VALUES
-								('$rand_id_air[$di]', '$estimateCode', now(), '$stdate_air[$di]', now(), '', '', 'USD', '$rp_trans_type', '$airsys', '$rp_payment', '', '$rc_air_memo', '$rp_seq_rand', '{$user_dbinfo['userid']}', now())", $dbConn);
+			   // 화면에서 빠진 PNR 행 삭제 + 어느 PNR 에도 안 묶인 시스템 발권 입금기록 삭제 (수동 PAY 기록은 대상 아님)
+			   foreach ($air_exist as $ai => $ar) {
+					if (isset($air_used[$ai])) continue;
+					mysql_query("DELETE FROM rand_company WHERE seq_no='{$ar['seq_no']}'", $dbConn);
+			   }
+			   foreach ($air_pays as $pi => $pr) {
+					if (isset($air_pay_used[$pi])) continue;
+					mysql_query("DELETE FROM rand_pay WHERE seq_no='{$pr['seq_no']}'", $dbConn);
 			   }
 			   //exit;
 			   rcl_record($estimateCode, $rcl_before, 'update'); // 예약 변경 이력

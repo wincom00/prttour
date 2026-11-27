@@ -19,7 +19,17 @@
 	if ($pcnt['cnt'] =="") {
 		$pcnt['cnt'] = 0;
 	}
-	$gcode = $sctour['grand_eCode']; 
+	$gcode = $sctour['grand_eCode'];
+	// 차량 미선택이면 첫 차량을 기본 선택 (선택 전에 추가하면 sub_eCode 가 빈 값으로 저장되고 배정내역도 안 보이던 문제)
+	if ($gscode == "") {
+		if (strstr($pcode, "ADD") == "") {
+			$hb_first_qry = "select sub_eCode from tour_car where stDate = '$st' && p_code = '$pcode' && sub_eCode <> '' order by bus_num asc limit 1";
+		} else {
+			$hb_first_qry = "select sub_eCode from hotelroom_assign where stDate = '$st' && p_code = '$pcode' && sub_eCode <> '' order by sub_eCode asc limit 1";
+		}
+		$hb_first_row = mysql_fetch_assoc(mysql_query($hb_first_qry, $dbConn));
+		if ($hb_first_row) $gscode = $hb_first_row['sub_eCode'];
+	}
     $cartour = getbusMemo($gcode,$gscode);
 		
 	if ($mode == "save") {
@@ -145,14 +155,21 @@
 			//exit;
 		}
 		//exit;
-		Misc::jvAlert("업데이트 되었습니다!!","");
-		
+		// 호텔배정대로 호텔정산 자동 반영 (호텔등록 기간별 요금, 담당자 저장분은 제외)
+		$hr_sync = syncHotelSettleFromAssign($gcode, $gscode);
+		Misc::jvAlert("업데이트 되었습니다!!".($hr_sync != '' ? "\\n".addslashes($hr_sync) : ""),"");
+
 
 	}
 	if ($mode == "del") {
 
+           $hr_delrow = mysql_fetch_assoc(mysql_query("select grand_eCode, sub_eCode from hotel_assign where seq_no='".(int)$no."'",$dbConn));
            $qryi = "delete from hotel_assign where seq_no='".$no."'";
 		   $rsti = mysql_query($qryi,$dbConn);
+           if ($hr_delrow) {
+               $hr_sync = syncHotelSettleFromAssign($hr_delrow['grand_eCode'], $hr_delrow['sub_eCode']);
+               if ($hr_sync != '') Misc::jvAlert(addslashes($hr_sync), "");
+           }
     }
 	function buslist() {
 		global $dbConn,$pcode,$st,$num1,$gscode;
@@ -323,9 +340,9 @@
 							<td align='center'><input type='checkbox' class='form-control' name='seq[]' id='seq' value=".$row2['seq_no']."></td>
 							<td>{$row2['sub_eCode']}<input type='hidden' name='sub[]' id='sub' value='{$row2['sub_eCode']}'></td>
 							<td>{$hinfo['h_name']}</td>
-							<td>{$row2['pcnt']}<input type='hidden' name='pcnt[]'  value='".number_format($row2['pcnt'],2)."'></td>
+							<td><input type='number' name='pcnt[]' class='form-control' step=0.5 min=0.5 value='".(float)$row2['pcnt']."'></td>
 							<input type='hidden' name='day[]'  value='{$row2['pcnt']}'>
-							<td><button type=button class='form-control btndel' placeholder='삭제' value=".$row2['seq_no'].">삭제</button></td>
+							<td><button type=button class='form-control btnup' placeholder='업데이트' value=".$row2['seq_no'].">업데이트</button>|<button type=button class='form-control btndel' placeholder='삭제' value=".$row2['seq_no'].">삭제</button></td>
 						</tr>";
 					$j++;  
 						
@@ -598,6 +615,35 @@
 				$("#no").val($(this).val()) ;
 				$("#frmhotel").submit();
             })
+			// 방갯수만 바로 수정 (update_cnt.php) — 호텔정산 자동반영 결과도 함께 안내
+			$('.btnup').on('click', function () {
+				var $row = $(this).closest('tr');
+				var pcnt = $row.find('input[name="pcnt[]"]').val();
+				if (!pcnt || isNaN(pcnt) || parseFloat(pcnt) <= 0) {
+					alert('방갯수는 0보다 커야 합니다.');
+					$row.find('input[name="pcnt[]"]').focus();
+					return;
+				}
+				$.ajax({
+					url: 'update_cnt.php',
+					type: 'POST',
+					async: true,
+					data: { seq_no: $(this).val(), sub_eCode: $row.find('input[name="sub[]"]').val(), pcnt: pcnt },
+					dataType: 'json'
+				}).done(function (response) {
+					if (response.status === 'success') {
+						alert(response.message);
+						$row.css('background-color', '#d4edda');
+						setTimeout(function () { $row.css('background-color', ''); }, 2000);
+					} else {
+						alert('업데이트 실패: ' + response.message);
+						$row.css('background-color', '#f8d7da');
+					}
+				}).fail(function (jqXHR, textStatus) {
+					alert('서버 통신 오류가 발생했습니다: ' + textStatus);
+					$row.css('background-color', '#f8d7da');
+				});
+			})
 			$('.hoarea').bind("change",function() {
 				var code1 = $(this).val();
 			    var sel = $(this); 

@@ -129,7 +129,7 @@ function printSingle() {
         a.seq_no, a.grand_eCode, a.sub_eCode, a.stDate, a.guide_id,
         a.p_code, a.p_name,
         gsm.settle_code, gsm.finance_date, gsm.report_date,
-        gsm.check_out, gsm.check_date, gsm.reg_status,
+        gsm.check_out, gsm.check_date, gsm.reg_status, gsm.finance_st, gsm.ceo_st,
         ml.kor_name,
         (SELECT b2.p_day FROM product_master b2
          WHERE b2.p_code = a.p_code ORDER BY b2.seq_no LIMIT 1) AS p_day,
@@ -138,16 +138,20 @@ function printSingle() {
            AND ri.rev_status = 'DONE') AS p_cnt_sum
       FROM tour_guide a
       LEFT JOIN (
+          -- 한 행사(grand_eCode+sub_eCode)에 정산마스터가 중복 존재해도
+          -- '가장 확정된' 1건만 사용해 목록 행 중복(뻥튀기)을 방지한다. (wdate 가 같은 중복도 1건)
+          -- 우선순위: 대표이사확인 > 회계확인 > 정산보고완료 > 보고일자존재 > 최신seq_no
           SELECT g1.*
           FROM guide_setmaster g1
           INNER JOIN (
-              SELECT grand_eCode, sub_eCode, MAX(wdate) AS mw
+              SELECT grand_eCode, sub_eCode,
+                SUBSTRING_INDEX(GROUP_CONCAT(seq_no ORDER BY ".guideMasterPickOrderExpr()."), ',', 1) AS pick_seq
               FROM guide_setmaster
               GROUP BY grand_eCode, sub_eCode
           ) g2
             ON g1.grand_eCode = g2.grand_eCode
            AND g1.sub_eCode   = g2.sub_eCode
-           AND g1.wdate       = g2.mw
+           AND g1.seq_no      = g2.pick_seq
       ) gsm
         ON gsm.grand_eCode = a.grand_eCode
        AND gsm.sub_eCode   = a.sub_eCode
@@ -191,6 +195,16 @@ function printSingle() {
             $status = '등록';
         } else {
             $status = '미등록';
+        }
+        // 확인 단계 표시 (getGuideStatus 와 같은 우선순위)
+        if ($scode !== '') {
+            if ($row1['finance_st'] != "") {
+                $status = "<font color=red>회계확인</font>";
+            } else if ($row1['ceo_st'] != "") {
+                $status = "<font color=blue>대표이사확인</font>";
+            } else if ($row1['check_out'] != "") {
+                $status = "<font color=blue>체크나감<br />".$row1['check_date']."</font>";
+            }
         }
 
         $check_out  = isset($row1['check_out'])  ? $row1['check_out']  : '';

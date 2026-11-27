@@ -278,13 +278,14 @@
 			echo "<input type='hidden' name='seqNo[]' value='$value'/>";
 			
 		}
+		// 키($i)를 유지해야 seqNo 값(행번호)과 짝이 맞음 — 정렬된 상태로 넘어와도 안전
 		foreach ($_POST['sreserveCode'] as $i => $value) {
-			echo "<input type='hidden' name='sreserveCode[]' value='$value'/>";
-			
+			echo "<input type='hidden' name='sreserveCode[$i]' value='$value'/>";
+
 		}
 		foreach ($_POST['seq'] as $i => $value) {
-			echo "<input type='hidden' name='seq[]' value='$value'/>";
-			
+			echo "<input type='hidden' name='seq[$i]' value='$value'/>";
+
 		}
 
 		    
@@ -307,7 +308,7 @@
 			// The data is stored in the  
 			// result variable 
 			$content = file_get_contents( 
-					"http://www.myprt.online/invoice_cc.php?rand_id=$rand_id&s_date1=$s_date1&s_date2=$s_date2", false, $stream); 
+					"https://www.myprt.biz/invoice_cc.php?rand_id=$rand_id&s_date1=$s_date1&s_date2=$s_date2", false, $stream); 
 			  
 			//echo $rand_id.$s_date1.$s_date2.$seqNo."<br />";
 			//print_r($seqNo);
