@@ -2036,7 +2036,7 @@
 
 	}
     
-	function mailsend_a($to,$subj,$contents,$attachment1,$attachment2, $attachment3='', $attachment4='') {
+	function mailsend_a($to,$subj,$contents,$attachment1,$attachment2, $attachment3='', $attachment4='', $smtp_user='') {
 		
 				$mail = new PHPMailer(true);
 				
@@ -2046,17 +2046,20 @@
 				$mail->CharSet = "utf-8"; 
 				$mail->SMTPDebug = 2; // debugging: 1 = errors and messages, 2 = messages only
 				$mail->SMTPAuth = true; // authentication enabled
-				//$mail->SMTPSecure = 'tls'; // secure transfer enabled REQUIRED for GMail
+				$mail->SMTPSecure = 'tls'; // STARTTLS
 				//$mail->Host = 'email-smtp.us-east-1.amazonaws.com';
-				//$mail->Port = 587; 
+				//$mail->Port = 587;
 				///$mail->Username = "AKIA6KEWEPAHWOJ3TGR5";
 				///$mail->Password = "BJOGF+hc6oSrNXufFiSZD0B1z8Xk5iIZ768GiSX1gLRB";
-				$mail->Host = 'in-v3.mailjet.com';
-				$mail->Port = 587; 
-				/*$mail->Username = "282e8c9efc95ca3560bacf3a92e5e162";
-				$mail->Password = "639fc882c20d382357d7102ed1dee309";*/
-				$mail->Username = "07bbf03e1ae56b6cd099a2caf83a01ec";
-				$mail->Password = "3ecfee99887ea961898b4b7b0fcbe848";
+				// SMTP2GO (2026-12-03, Mailjet 키 폐기로 교체)
+				$mail->Host = 'mail.smtp2go.com';
+				$mail->Port = 587;
+				$mail->Username = "prttour.com";
+				$mail->Password = "QGX99hly2q0Eg8aP";
+				if ($smtp_user === 'newsletter') { // 뉴스레터 전용 SMTP2GO 계정 (email-sys 발송)
+					$mail->Username = "newsletter_prttour.com";
+					$mail->Password = "3EaMshe0ro7jJPzg";
+				}
 				$mail->IsHTML(true);
 				$mail->SetFrom("online@prttour.com","PRUNTOUR");
 				$mail->AltBody = '';
@@ -2163,12 +2166,12 @@
 
 				
 
-			// 587(STARTTLS) 경로
-			$mail->Host       = 'in-v3.mailjet.com';
+			// SMTP2GO 465(SSL) 경로 (2026-12-03, Mailjet 키 폐기로 교체)
+			$mail->Host       = 'mail.smtp2go.com';
 			$mail->SMTPSecure = 'ssl'; // 5.x는 ssl
 			$mail->Port       = 465;
-			$mail->Username   = '07bbf03e1ae56b6cd099a2caf83a01ec';
-			$mail->Password   = '3ecfee99887ea961898b4b7b0fcbe848';
+			$mail->Username   = 'prttour.com';
+			$mail->Password   = 'QGX99hly2q0Eg8aP';
 
 			// ===== 본문/제목/발신자 =====
 			$mail->isHTML(true);

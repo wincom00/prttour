@@ -243,7 +243,7 @@
         <tr><td>DB</td><td>MySQL &nbsp;|&nbsp; 서버: 98.91.65.48:3306 &nbsp;|&nbsp; DB명: prtadmindb</td></tr>
         <tr><td>타임존</td><td>America/New_York (미동부)</td></tr>
         <tr><td>Frontend</td><td>Bootstrap 3, jQuery, DataTables, CKEditor</td></tr>
-        <tr><td>이메일</td><td>PHPMailer + Mailjet SMTP</td></tr>
+        <tr><td>이메일</td><td>PHPMailer + SMTP2GO SMTP</td></tr>
         <tr><td>결제</td><td>Authorize.NET (신용카드)</td></tr>
       </table>
     </div>
@@ -983,7 +983,7 @@
         <tr><td><code>send_news.php</code></td><td>뉴스 이메일 일괄 발송</td></tr>
         <tr><td><code>mailjet_webhook_receiver.php</code></td><td>Mailjet 발송 상태 웹훅 수신</td></tr>
       </table>
-      <div class="tip-box"><i class="fa fa-lightbulb-o"></i> 이메일 발송은 Mailjet SMTP (<code>in-v3.mailjet.com:587</code>)를 사용합니다. 스팸 방지를 위해 단축 URL 사용을 금지합니다.</div>
+      <div class="tip-box"><i class="fa fa-lightbulb-o"></i> 이메일 발송은 SMTP2GO SMTP (<code>mail.smtp2go.com:587/465</code>)를 사용합니다. 스팸 방지를 위해 단축 URL 사용을 금지합니다.</div>
     </div>
 
     <div class="sub-section">

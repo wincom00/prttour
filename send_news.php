@@ -61,10 +61,10 @@
 						$mail->SMTPDebug = 1; // debugging: 1 = errors and messages, 2 = messages only
 						$mail->SMTPAuth = true; // authentication enabled
 						$mail->SMTPSecure = 'tls'; // secure transfer enabled REQUIRED for GMail
-						$mail->Host = 'in-v3.mailjet.com';
-						$mail->Port = 587; 
-						$mail->Username = "282e8c9efc95ca3560bacf3a92e5e162";
-						$mail->Password = "639fc882c20d382357d7102ed1dee309"; 
+						$mail->Host = 'mail.smtp2go.com'; // SMTP2GO (2026-12-03, Mailjet 키 폐기로 교체)
+						$mail->Port = 587;
+						$mail->Username = "newsletter_prttour.com"; // 뉴스레터 전용 계정
+						$mail->Password = "3EaMshe0ro7jJPzg";
 						$mail->SetFrom("online@prttour.com","PRUNTOUR");
 						
 						$mail->Subject = $subj;

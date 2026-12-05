@@ -66,7 +66,7 @@ if ($_POST['seq_no']) {
             // mailsend_a()의 SMTPDebug 출력이 JSON 응답을 깨뜨리므로 버퍼로 받아 버린다
             ob_start();
             try {
-                $ok = mailsend_a($email, $test_subject, $test_content, '', '');
+                $ok = mailsend_a($email, $test_subject, $test_content, '', '', '', '', 'newsletter');
             } catch (Throwable $e) {
                 $ok = $e->getMessage();
             }

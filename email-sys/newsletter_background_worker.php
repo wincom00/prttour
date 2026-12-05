@@ -179,7 +179,7 @@ function newsletterSafeMailSend($to_email, $subject, $content, $attachment1, $at
     }
 
     try {
-        $result = mailsend_a($to_email, $subject, $content, $attachment1, $attachment2);
+        $result = mailsend_a($to_email, $subject, $content, $attachment1, $attachment2, '', '', 'newsletter');
 
         if ($result === true) {
             return array('success' => true, 'message' => '');
