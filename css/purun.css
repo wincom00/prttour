@@ -3,7 +3,7 @@
 }
 table.ptTable th,
 table.ptTable td {
-	height: 4rem;
+	height: 40px; /* BS3 루트 10px 기준 4rem */
 }
 table.ptTable th[colspan='1'],
 table.ptTable td[colspan='1'] {
@@ -99,7 +99,7 @@ table.ptTable td.formHeader.fullWidth {
 }
 table.gridTwelve th,
 table.gridTwelve td {
-	height: 4rem;
+	height: 40px; /* BS3 루트 10px 기준 4rem */
 }
 table.gridTwelve th[colspan='1'],
 table.gridTwelve td[colspan='1'] {
@@ -151,7 +151,7 @@ table.gridTwelve td[colspan='12'] {
 }
 table.gridSixteen th,
 table.gridSixteen td {
-	height: 4rem;
+	height: 40px; /* BS3 루트 10px 기준 4rem */
 }
 table.gridSixteen th[colspan='1'],
 table.gridSixteen td[colspan='1'],
@@ -251,7 +251,7 @@ table.gridSixteen td.col-16 {
 }
 table.reserveTable th,
 table.reserveTable td {
-	height: 4rem;
+	height: 40px; /* BS3 루트 10px 기준 4rem */
 	font-size: 13px;
 }
 table.reserveTable th.formHeader,

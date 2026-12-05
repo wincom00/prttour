@@ -24,9 +24,7 @@
         <title>푸른투어 인트라넷</title>
 
         <!-- Bootstrap framework -->
-            <link rel="stylesheet" href="bootstrap/css/bootstrap.min.css" />
-            <link rel="stylesheet" href="bootstrap/css/bootstrap-theme.min.css" />
-            <link rel="stylesheet" href="css/normalize.css" />
+            <?php include_once __DIR__ . "/bootstrap_assets.php"; echo prt_bs_css(); /* normalize.css 포함 */ ?>
         <!-- jQuery UI theme -->
             <link rel="stylesheet" href="lib/jquery-ui/css/Aristo/Aristo.css" />
         <!-- breadcrumbs -->
@@ -107,7 +105,7 @@
 		<!-- js cookie plugin -->
 			<script src="js/jquery_cookie_min.js"></script>
 		<!-- main bootstrap js -->
-			<script src="bootstrap/js/bootstrap.min.js"></script>
+			<?php echo prt_bs_js(); ?>
 		<!-- bootstrap plugins -->
 			<script src="js/bootstrap.plugins.min.js"></script>
 		<!-- typeahead -->

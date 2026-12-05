@@ -45,7 +45,9 @@ if (isset($_GET['cms'])) {
 
 
 // MAGIC AUTOLOAD CLASSES FUNCTION
-function __autoload($class) {
+// PHP 8.0+ 에서 __autoload() 제거 → spl_autoload_register 로 등록 (7.4 호환)
+spl_autoload_register('kcfinder_autoload');
+function kcfinder_autoload($class) {
     if ($class == "uploader")
         require "core/uploader.php";
     elseif ($class == "browser")

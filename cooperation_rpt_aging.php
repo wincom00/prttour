@@ -66,7 +66,7 @@
 </form>
 <h4 class="text-center"><?=$title?></h4>
 <table class="table table-bordered table-condensed rpt-table" id="agingTable">
- <thead><tr><th>업체</th><?php foreach ($buckets as $b) echo "<th>$b</th>"; ?><th>합계</th></tr></thead>상세
+ <thead><tr><th>업체</th><?php foreach ($buckets as $b) echo "<th>$b</th>"; ?><th>합계</th></tr></thead>상세 
  <tbody>
  <?php foreach ($byComp as $pid => $v) { ?>
   <tr><td><a href="cooperation_cal_list2.php?division=6&pdx=4&sub=10&rand_id=<?=$pid?>&stm=<?=date('Y-m', strtotime('-3 months'))?>&EndYMD=<?=date('Y-m', strtotime('+3 months'))?>&flag=1" target="_blank"><?=$pid?></a><br><b><?=htmlspecialchars($comps[$pid]['kor_name'])?></b></td>

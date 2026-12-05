@@ -1,0 +1,580 @@
+/* =====================================================================
+   bs3-compat.css — Bootstrap 5.3 위에서 기존 Bootstrap 3 마크업을 그대로 쓰기 위한 호환 레이어
+   - 로드 순서 (include/bootstrap_assets.php): /bootstrap5/css/bootstrap.min.css → 이 파일
+       → /bootstrap/css/bootstrap-theme.min.css(BS3 그라데이션) → normalize.css → 기존 테마 CSS
+   - bootstrap5/css/bootstrap.min.css 는 표 셀 색 규칙 1개만 :where() 로 패치됨 (파일 첫 줄 주석 참고)
+   - 값은 이 프로젝트가 쓰던 /bootstrap/css/bootstrap.min.css 기준 (순정 3.3.1 + 로컬 수정:
+     브랜드색 #131176, .form-control 28px/11px, 표 셀 4px·세로가운데, th 가운데정렬, navbar-nav margin-left 10px)
+   - BS3 의 bootstrap-theme.min.css(그라데이션)는 BS5 모드에서도 이 파일 다음에 그대로 로드
+   - 새 코드는 BS5 클래스(d-none, float-end, card, badge, input-group-text …)를 쓰고 여기에 기대지 않는다
+   - 스위치: include/bootstrap_assets.php (PRT_BS = 3 이면 이 파일 대신 기존 BS3 로드)
+   ===================================================================== */
+
+/* ---------- 1. 기본값 (BS3: 컴포넌트 14px, 링크 밑줄 없음) ---------- */
+html { font-size: 14px; }                 /* BS5 rem 기준을 BS3 컴포넌트 크기(14px)에 맞춤 */
+:root {
+  scroll-behavior: auto;                  /* BS5 smooth 스크롤은 jQuery animate 스크롤과 충돌 */
+  --bs-body-font-size: 14px;
+  --bs-body-line-height: 1.428571429;
+  --bs-body-color: #333;
+  --bs-border-color: #ddd;
+  --bs-border-radius: 4px;
+  --bs-border-radius-sm: 3px;
+  --bs-border-radius-lg: 6px;
+  --bs-link-color: #131176;
+  --bs-link-color-rgb: 19, 17, 118;
+  --bs-link-hover-color: #23527c;
+  --bs-link-hover-color-rgb: 35, 82, 124;
+}
+/* BS3 내장 normalize 3.0.2: 폼 요소가 글꼴(굵기 포함)·글자색을 상속 */
+button, input, optgroup, select, textarea { color: inherit; font: inherit; margin: 0; }
+a { text-decoration: none; }
+a:hover, a:focus { text-decoration: underline; }
+.btn:hover, .btn:focus, .nav > li > a:hover, .nav > li > a:focus,
+.dropdown-menu > li > a:hover, .dropdown-menu > li > a:focus,
+a.label:hover, a.label:focus, a.badge:hover, a.badge:focus,
+.pager li > a:hover, .pagination > li > a:hover { text-decoration: none; }
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { font-family: inherit; font-weight: 500; line-height: 1.1; color: inherit; }
+h1, .h1, h2, .h2, h3, .h3 { margin-top: 20px; margin-bottom: 10px; }
+h4, .h4, h5, .h5, h6, .h6 { margin-top: 10px; margin-bottom: 10px; }
+h1, .h1 { font-size: 36px; } h2, .h2 { font-size: 30px; } h3, .h3 { font-size: 24px; }
+h4, .h4 { font-size: 18px; } h5, .h5 { font-size: 14px; } h6, .h6 { font-size: 12px; }
+p { margin: 0 0 10px; }
+ul, ol { margin-top: 0; margin-bottom: 10px; padding-left: 40px; }
+ul ul, ol ol, ul ol, ol ul { margin-bottom: 0; }
+label { max-width: 100%; margin-bottom: 5px; font-weight: bold; }
+.form-label, .form-check-label { font-weight: normal; }   /* BS5 신규 마크업은 BS5 모양 유지 */
+hr { margin-top: 20px; margin-bottom: 20px; border: 0; border-top: 1px solid #eee; opacity: 1; color: inherit; }
+legend { float: none; display: block; width: 100%; padding: 0; margin-bottom: 20px; font-size: 21px; line-height: inherit; color: #333; border: 0; border-bottom: 1px solid #e5e5e5; }
+table { caption-side: top; border-spacing: 0; }   /* border-spacing:0 = BS3 내장 normalize (DataTables 는 separate 모델) */
+th { text-align: center; }                /* 로컬 BS3 수정값 */
+caption { padding-top: 8px; padding-bottom: 8px; color: #777; }
+td, th { padding: 0; }                    /* BS3 내장 normalize 와 동일 (cellpadding 무시) */
+input[type="radio"], input[type="checkbox"] { margin: 4px 0 0; line-height: normal; }
+iframe:where(:not([frameborder="0"]):not([frameborder="no"])) { border: 2px inset; }   /* BS5 리부트 iframe{border:0} 이전 상태 */
+/* BS5 리부트가 td/th border-width:0 을 주므로 <table border="1"> 셀 테두리 복원 (우선순위는 td 와 동일) */
+:where(table[border]:not([border="0"]) > * > tr) > td,
+:where(table[border]:not([border="0"]) > * > tr) > th { border-width: 1px; border-style: inset; }
+
+/* ---------- 2. 상태 클래스 (BS3 .in / .open) ---------- */
+.fade.in { opacity: 1; }
+.collapse.in { display: block; }
+tr.collapse.in { display: table-row; }
+tbody.collapse.in { display: table-row-group; }
+.open > .dropdown-menu { display: block; top: 100%; left: 0; }
+.open > a { outline: 0; }
+
+/* ---------- 3. 유틸리티 ---------- */
+.hidden, .hide { display: none !important; }
+.pull-right { float: right !important; }
+.pull-left { float: left !important; }
+.text-left { text-align: left; }
+.text-right { text-align: right; }
+.text-justify { text-align: justify; }
+.center-block { display: block; margin-left: auto; margin-right: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+.sr-only-focusable:active, .sr-only-focusable:focus { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
+.img-responsive { display: block; max-width: 100%; height: auto; }
+.img-rounded { border-radius: 6px; }
+.img-circle { border-radius: 50%; }
+.caret { display: inline-block; width: 0; height: 0; margin-left: 2px; vertical-align: middle; border-top: 4px solid; border-right: 4px solid transparent; border-left: 4px solid transparent; }
+.dropdown-toggle[data-toggle]::after, .dropdown-toggle:not([data-bs-toggle])::after { display: none; }   /* BS3 는 caret 자동 추가 없음 (BS5 신규 마크업 data-bs-toggle 만 있으면 BS5 그대로) */
+/* BS3 글자색 (BS5 의 레이어 안 !important 를 이기려면 BS5 가 쓰는 변수로 맞춰야 함) */
+.text-muted { --bs-secondary-color: #777; }
+.text-primary { --bs-primary-rgb: 19, 17, 118; }
+.text-success { --bs-success-rgb: 60, 118, 61; }
+.text-info { --bs-info-rgb: 49, 112, 143; }
+.text-warning { --bs-warning-rgb: 138, 109, 59; }
+.text-danger { --bs-danger-rgb: 169, 68, 66; }
+.panel-body.bg-info { --bs-info-rgb: 217, 237, 247; }   /* BS3 bg-info = 연한 하늘색 */
+@media (max-width: 767.98px) { .hidden-xs { display: none !important; } }
+@media (min-width: 768px) and (max-width: 991.98px) { .hidden-sm { display: none !important; } }
+@media (min-width: 992px) and (max-width: 1199.98px) { .hidden-md { display: none !important; } }
+@media (min-width: 1200px) { .hidden-lg { display: none !important; } }
+
+/* ---------- 4. 그리드 ---------- */
+.container, .container-fluid { --bs-gutter-x: 30px; }
+.row:not([class*="g-"]) { --bs-gutter-x: 30px; }
+@media (min-width: 1200px) { .container { max-width: 1170px; } }
+/* BS3 col 은 float 기반이라 .row 밖에서도 가로 배치됨 → .row 밖일 때만 BS3 padding/float 재현 (.row 안은 BS5 gutter 그대로) */
+:where([class*="col-xs-"], [class*="col-sm-"], [class*="col-md-"], [class*="col-lg-"]) { position: relative; min-height: 1px; }   /* BS3 col 공통 (빈 .row 도 1px) */
+:where(:not(.row) > :is([class*="col-xs-"], [class*="col-sm-"], [class*="col-md-"], [class*="col-lg-"])) { padding-left: 15px; padding-right: 15px; }
+:where(:not(.row) > [class*="col-xs-"]) { float: left; }
+@media (min-width: 576px) { :where(:not(.row) > [class*="col-sm-"]) { float: left; } }
+@media (min-width: 768px) { :where(:not(.row) > [class*="col-md-"]) { float: left; } }
+@media (min-width: 992px) { :where(:not(.row) > [class*="col-lg-"]) { float: left; } }
+/* ponytail: col-xs-* 는 576px 미만에서만 적용 (현재 사용처는 전부 "col-xs-6 col-sm-3" 조합). 단독 사용이 생기면 sm/md/lg 폭 재선언 필요 */
+@media (max-width: 575.98px) {
+  .col-xs-1 { flex: 0 0 auto; width: 8.33333333%; } .col-xs-2 { flex: 0 0 auto; width: 16.66666667%; }
+  .col-xs-3 { flex: 0 0 auto; width: 25%; } .col-xs-4 { flex: 0 0 auto; width: 33.33333333%; }
+  .col-xs-5 { flex: 0 0 auto; width: 41.66666667%; } .col-xs-6 { flex: 0 0 auto; width: 50%; }
+  .col-xs-7 { flex: 0 0 auto; width: 58.33333333%; } .col-xs-8 { flex: 0 0 auto; width: 66.66666667%; }
+  .col-xs-9 { flex: 0 0 auto; width: 75%; } .col-xs-10 { flex: 0 0 auto; width: 83.33333333%; }
+  .col-xs-11 { flex: 0 0 auto; width: 91.66666667%; } .col-xs-12 { flex: 0 0 auto; width: 100%; }
+}
+@media (min-width: 576px) { .col-sm-offset-3 { margin-left: 25%; } .col-sm-offset-6 { margin-left: 50%; } }
+.form-horizontal .form-group::before, .panel-body::before { content: " "; display: table; }
+.form-horizontal .form-group::after, .panel-body::after { content: " "; display: table; clear: both; }
+
+/* ---------- 5. 표 ---------- */
+/* BS5 는 셀마다 배경(흰색)·글자색(검정)을 직접 지정 → tr/인라인 스타일 색이 가려짐. BS3 처럼 상속으로 되돌림
+   (주의: <table class="table table-dark"> 처럼 table 요소에 붙인 BS5 색상 변형은 덮임 → tr/td 에 붙여 쓸 것) */
+.table { --bs-table-bg: transparent; --bs-table-color: inherit; --bs-table-striped-color: inherit; --bs-table-hover-color: inherit; --bs-table-active-color: inherit;
+  --bs-table-striped-bg: #f9f9f9; --bs-table-hover-bg: #f5f5f5; --bs-table-border-color: #ddd; max-width: 100%; margin-bottom: 10px; }
+/* 셀 선택자는 BS3 원본과 동일하게 써서 테마 CSS 와의 우선순위도 기존과 같게 유지 */
+:where(.table > :not(caption) > * > *) { box-shadow: none; }
+.table > :not(caption) > * > * { border-bottom-width: 0; }   /* BS5 줄무늬/hover 는 셀 box-shadow 로 칠해 셀 배경을 덮음 → BS3 처럼 tr 배경으로 */
+.table > thead > tr > th, .table > tbody > tr > th, .table > tfoot > tr > th,
+.table > thead > tr > td, .table > tbody > tr > td, .table > tfoot > tr > td { padding: 4px; line-height: 1.428571429; vertical-align: middle; border-top: 1px solid #ddd; }
+.table > thead > tr > th { vertical-align: middle; border-bottom: 2px solid #ddd; }
+.table > caption + thead > tr:first-child > th, .table > colgroup + thead > tr:first-child > th, .table > thead:first-child > tr:first-child > th,
+.table > caption + thead > tr:first-child > td, .table > colgroup + thead > tr:first-child > td, .table > thead:first-child > tr:first-child > td { border-top: 0; }
+.table > tbody + tbody { border-top: 2px solid #ddd; }
+.table-condensed > thead > tr > th, .table-condensed > tbody > tr > th, .table-condensed > tfoot > tr > th,
+.table-condensed > thead > tr > td, .table-condensed > tbody > tr > td, .table-condensed > tfoot > tr > td { padding: 5px; }
+.table-bordered { border: 1px solid #ddd; }
+.table-bordered > :not(caption) > * { border-width: 0; }   /* BS5 는 tr 에도 테두리를 줌 */
+.table-bordered > thead > tr > th, .table-bordered > tbody > tr > th, .table-bordered > tfoot > tr > th,
+.table-bordered > thead > tr > td, .table-bordered > tbody > tr > td, .table-bordered > tfoot > tr > td { border: 1px solid #ddd; }
+.table-bordered > thead > tr > th, .table-bordered > thead > tr > td { border-bottom-width: 2px; }
+.table-striped > tbody > tr:nth-of-type(odd) { background-color: #f9f9f9; }
+.table-hover > tbody > tr:hover { background-color: #f5f5f5; }
+.table > thead > tr > td.active, .table > tbody > tr > td.active, .table > tfoot > tr > td.active, .table > thead > tr > th.active, .table > tbody > tr > th.active, .table > tfoot > tr > th.active,
+.table > thead > tr.active > td, .table > tbody > tr.active > td, .table > tfoot > tr.active > td, .table > thead > tr.active > th, .table > tbody > tr.active > th, .table > tfoot > tr.active > th { background-color: #f5f5f5; }
+.table > thead > tr > td.success, .table > tbody > tr > td.success, .table > tfoot > tr > td.success, .table > thead > tr > th.success, .table > tbody > tr > th.success, .table > tfoot > tr > th.success,
+.table > thead > tr.success > td, .table > tbody > tr.success > td, .table > tfoot > tr.success > td, .table > thead > tr.success > th, .table > tbody > tr.success > th, .table > tfoot > tr.success > th { background-color: #dff0d8; }
+.table > thead > tr > td.info, .table > tbody > tr > td.info, .table > tfoot > tr > td.info, .table > thead > tr > th.info, .table > tbody > tr > th.info, .table > tfoot > tr > th.info,
+.table > thead > tr.info > td, .table > tbody > tr.info > td, .table > tfoot > tr.info > td, .table > thead > tr.info > th, .table > tbody > tr.info > th, .table > tfoot > tr.info > th { background-color: #d9edf7; }
+.table > thead > tr > td.warning, .table > tbody > tr > td.warning, .table > tfoot > tr > td.warning, .table > thead > tr > th.warning, .table > tbody > tr > th.warning, .table > tfoot > tr > th.warning,
+.table > thead > tr.warning > td, .table > tbody > tr.warning > td, .table > tfoot > tr.warning > td, .table > thead > tr.warning > th, .table > tbody > tr.warning > th, .table > tfoot > tr.warning > th { background-color: #fcf8e3; }
+.table > thead > tr > td.danger, .table > tbody > tr > td.danger, .table > tfoot > tr > td.danger, .table > thead > tr > th.danger, .table > tbody > tr > th.danger, .table > tfoot > tr > th.danger,
+.table > thead > tr.danger > td, .table > tbody > tr.danger > td, .table > tfoot > tr.danger > td, .table > thead > tr.danger > th, .table > tbody > tr.danger > th, .table > tfoot > tr.danger > th { background-color: #f2dede; }
+
+/* ---------- 6. 버튼 ---------- */
+.btn { --bs-btn-padding-x: 12px; --bs-btn-padding-y: 6px; --bs-btn-font-size: 14px; --bs-btn-line-height: 1.428571429; --bs-btn-border-radius: 4px; white-space: nowrap; }
+.btn-lg, .btn-group-lg > .btn { --bs-btn-padding-y: 10px; --bs-btn-padding-x: 16px; --bs-btn-font-size: 18px; --bs-btn-line-height: 1.33; --bs-btn-border-radius: 6px; }
+.btn-sm, .btn-group-sm > .btn { --bs-btn-padding-y: 5px; --bs-btn-padding-x: 10px; --bs-btn-font-size: 12px; --bs-btn-line-height: 1.5; --bs-btn-border-radius: 3px; }
+.btn-xs, .btn-group-xs > .btn { --bs-btn-padding-y: 1px; --bs-btn-padding-x: 5px; --bs-btn-font-size: 12px; --bs-btn-line-height: 1.5; --bs-btn-border-radius: 3px; }
+/* 색상 변형 없는 .btn: BS3 는 글자색을 지정하지 않음 → input/button 은 상속, <a> 는 링크색(테마 a 규칙)
+   (--bs-btn-color: inherit → 부모에 값이 없어 무효 → color 가 상속됨) */
+.btn:not(.btn-default, .btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light, .btn-dark, .btn-link, [class*="btn-outline-"]) { --bs-btn-color: inherit; }
+a.btn:not(.btn-default, .btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-light, .btn-dark, .btn-link, [class*="btn-outline-"]) { --bs-btn-color: var(--te-primary, var(--bs-link-color)); }   /* --te-primary = travelerp-admin-theme.css 의 a 색 */
+.btn-block { display: block; width: 100%; }
+.btn-block + .btn-block { margin-top: 5px; }
+.btn .caret { margin-left: 0; }
+.btn-default { --bs-btn-color: #333; --bs-btn-bg: #fff; --bs-btn-border-color: #ccc; --bs-btn-hover-color: #333; --bs-btn-hover-bg: #e6e6e6; --bs-btn-hover-border-color: #adadad; --bs-btn-focus-shadow-rgb: 204, 204, 204; --bs-btn-active-color: #333; --bs-btn-active-bg: #e6e6e6; --bs-btn-active-border-color: #adadad; --bs-btn-disabled-color: #333; --bs-btn-disabled-bg: #fff; --bs-btn-disabled-border-color: #ccc; }
+.btn-primary { --bs-btn-color: #fff; --bs-btn-bg: #131176; --bs-btn-border-color: #2e6da4; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #286090; --bs-btn-hover-border-color: #204d74; --bs-btn-focus-shadow-rgb: 19, 17, 118; --bs-btn-active-color: #fff; --bs-btn-active-bg: #286090; --bs-btn-active-border-color: #204d74; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #131176; --bs-btn-disabled-border-color: #2e6da4; }
+.btn-success { --bs-btn-color: #fff; --bs-btn-bg: #5cb85c; --bs-btn-border-color: #4cae4c; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #449d44; --bs-btn-hover-border-color: #398439; --bs-btn-focus-shadow-rgb: 92, 184, 92; --bs-btn-active-color: #fff; --bs-btn-active-bg: #449d44; --bs-btn-active-border-color: #398439; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #5cb85c; --bs-btn-disabled-border-color: #4cae4c; }
+.btn-info { --bs-btn-color: #fff; --bs-btn-bg: #5bc0de; --bs-btn-border-color: #46b8da; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #31b0d5; --bs-btn-hover-border-color: #269abc; --bs-btn-focus-shadow-rgb: 91, 192, 222; --bs-btn-active-color: #fff; --bs-btn-active-bg: #31b0d5; --bs-btn-active-border-color: #269abc; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #5bc0de; --bs-btn-disabled-border-color: #46b8da; }
+.btn-warning { --bs-btn-color: #fff; --bs-btn-bg: #f0ad4e; --bs-btn-border-color: #eea236; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #ec971f; --bs-btn-hover-border-color: #d58512; --bs-btn-focus-shadow-rgb: 240, 173, 78; --bs-btn-active-color: #fff; --bs-btn-active-bg: #ec971f; --bs-btn-active-border-color: #d58512; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #f0ad4e; --bs-btn-disabled-border-color: #eea236; }
+.btn-danger { --bs-btn-color: #fff; --bs-btn-bg: #d9534f; --bs-btn-border-color: #d43f3a; --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #c9302c; --bs-btn-hover-border-color: #ac2925; --bs-btn-focus-shadow-rgb: 217, 83, 79; --bs-btn-active-color: #fff; --bs-btn-active-bg: #c9302c; --bs-btn-active-border-color: #ac2925; --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #d9534f; --bs-btn-disabled-border-color: #d43f3a; }
+.btn-link { --bs-btn-color: #131176; --bs-btn-hover-color: #23527c; --bs-btn-active-color: #23527c; }
+
+/* ---------- 7. 폼 ---------- */
+.form-control:where(:not(.form-control-sm, .form-control-lg)) { height: 28px; padding: 3px 3px; font-size: 11px; }   /* 로컬 BS3 수정값 (BS5 sm/lg 는 제외) */
+.form-control { -webkit-appearance: auto; -moz-appearance: auto; appearance: auto; font-weight: inherit; line-height: 1.428571429; color: #555;   /* appearance: BS5 는 none 이라 select 화살표 등이 사라짐 */ border-color: #ccc; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .075); transition: border-color ease-in-out .15s, box-shadow ease-in-out .15s; }
+.form-control:focus { border-color: #66afe9; outline: 0; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .075), 0 0 8px rgba(102, 175, 233, .6); }
+.form-control::placeholder { color: #999; }
+.form-control[disabled], .form-control[readonly], fieldset[disabled] .form-control { background-color: #eee; opacity: 1; }
+@media screen and (-webkit-min-device-pixel-ratio: 0) {   /* BS3 원본 그대로 */
+  input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { line-height: 34px; }
+  input[type="date"].input-sm, input[type="time"].input-sm, input[type="datetime-local"].input-sm, input[type="month"].input-sm { line-height: 30px; }
+  input[type="date"].input-lg, input[type="time"].input-lg, input[type="datetime-local"].input-lg, input[type="month"].input-lg { line-height: 46px; }
+}
+/* BS5 리부트가 날짜 입력 내부 필드 padding 을 0 으로 → 브라우저 기본값으로 (높이 2px 차이) */
+::-webkit-datetime-edit-fields-wrapper, ::-webkit-datetime-edit-text, ::-webkit-datetime-edit-minute, ::-webkit-datetime-edit-hour-field,
+::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-year-field { padding: revert; }
+.form-control::-webkit-date-and-time-value { min-width: revert; height: revert; margin: revert; }   /* BS5 min-width:85px → 표 열 폭 배분이 달라짐 */
+textarea.form-control, select[multiple].form-control, select[size].form-control { height: auto; }
+.input-sm { height: 30px; padding: 5px 10px; font-size: 12px; line-height: 1.5; border-radius: 3px; }
+select.input-sm { height: 30px; line-height: 30px; }
+textarea.input-sm, select[multiple].input-sm { height: auto; }
+.input-lg { height: 46px; padding: 10px 16px; font-size: 18px; line-height: 1.33; border-radius: 6px; }
+select.input-lg { height: 46px; line-height: 46px; }
+textarea.input-lg, select[multiple].input-lg { height: auto; }
+.form-group { margin-bottom: 15px; }
+.help-block { display: block; margin-top: 5px; margin-bottom: 10px; color: #737373; }
+.form-control-static { min-height: 34px; padding-top: 7px; padding-bottom: 7px; margin-bottom: 0; }
+.radio, .checkbox { position: relative; display: block; margin-top: 10px; margin-bottom: 10px; }
+.radio label, .checkbox label { min-height: 20px; padding-left: 20px; margin-bottom: 0; font-weight: normal; cursor: pointer; }
+.radio input[type="radio"], .radio-inline input[type="radio"], .checkbox input[type="checkbox"], .checkbox-inline input[type="checkbox"] { position: absolute; margin-left: -20px; }
+.radio + .radio, .checkbox + .checkbox { margin-top: -5px; }
+.radio-inline, .checkbox-inline { position: relative; display: inline-block; padding-left: 20px; margin-bottom: 0; font-weight: normal; vertical-align: middle; cursor: pointer; }
+.radio-inline + .radio-inline, .checkbox-inline + .checkbox-inline { margin-top: 0; margin-left: 10px; }
+@media (min-width: 768px) {
+  .form-inline .form-group { display: inline-block; margin-bottom: 0; vertical-align: middle; }
+  .form-inline .form-control { display: inline-block; width: auto; vertical-align: middle; }
+  .form-inline .form-control-static { display: inline-block; }
+  .form-inline .input-group { display: inline-flex; width: auto; vertical-align: middle; }
+  .form-inline .input-group > .form-control { width: 100%; }
+  .form-inline .control-label { margin-bottom: 0; vertical-align: middle; }
+  .form-inline .radio, .form-inline .checkbox { display: inline-block; margin-top: 0; margin-bottom: 0; vertical-align: middle; }
+  .form-inline .radio label, .form-inline .checkbox label { padding-left: 0; }
+  .form-inline .radio input[type="radio"], .form-inline .checkbox input[type="checkbox"] { position: relative; margin-left: 0; }
+  .form-horizontal .control-label { padding-top: 7px; margin-bottom: 0; text-align: right; }
+}
+.form-horizontal .form-group { margin-left: -15px; margin-right: -15px; }
+.form-horizontal .radio, .form-horizontal .checkbox, .form-horizontal .radio-inline, .form-horizontal .checkbox-inline { padding-top: 7px; margin-top: 0; margin-bottom: 0; }
+
+/* input-group: BS3 .input-group-addon / .input-group-btn → BS5 flex 구조에 맞춤 */
+.input-group-addon { display: block; align-content: center; padding: 6px 12px; font-size: 14px; font-weight: normal; line-height: 1; color: #555; text-align: center; white-space: nowrap; background-color: #eee; border: 1px solid #ccc; border-radius: 4px; }
+.input-group-addon input[type="radio"], .input-group-addon input[type="checkbox"] { margin-top: 0; }
+/* addon/버튼 없이 입력칸만 든 input-group: BS3 처럼 table (표 안에서 열 폭 계산이 BS3 와 같아짐) */
+.input-group:has(> .form-control:only-child) { display: table; width: auto; }
+.input-group > .form-control:only-child { display: table-cell; float: left; width: 100%; }
+/* BS3 는 겹침(-1px) 대신 addon 한쪽 테두리를 지움 → 폭이 BS3 와 같게 */
+.input-group:has(> .input-group-addon, > .input-group-btn):not(.has-validation) > :not(:first-child):not(.dropdown-menu):not(.valid-tooltip):not(.valid-feedback):not(.invalid-tooltip):not(.invalid-feedback) { margin-left: 0; }   /* BS5 겹침 규칙과 같은 구조로 우선순위 확보 */
+.input-group-addon:first-child { border-right: 0; }
+.input-group-addon:last-child { border-left: 0; }
+.input-group-btn { display: flex; align-items: center; position: relative; font-size: 0; white-space: nowrap; }   /* BS3: table-cell + vertical-align:middle */
+.input-group .btn { position: static; }   /* BS5 는 input-group 안 모든 .btn 을 relative 로 → 하위 요소의 left/top 이 살아나 위치가 틀어짐 */
+.input-group > .btn, .input-group-btn > .btn { position: relative; }
+.input-group-btn > .btn + .btn { margin-left: -1px; }
+.input-group-sm > .form-control, .input-group-sm > .input-group-addon, .input-group-sm > .input-group-btn > .btn { height: 30px; padding: 5px 10px; font-size: 12px; line-height: 1.5; border-radius: 3px; }
+.input-group-lg > .form-control, .input-group-lg > .input-group-addon, .input-group-lg > .input-group-btn > .btn { height: 46px; padding: 10px 16px; font-size: 18px; line-height: 1.33; border-radius: 6px; }
+/* BS3 의 table-cell 은 height 가 최소높이처럼 동작(입력칸이 테마 min-height 로 커지면 addon 도 같이 늘어남) → flex 에선 min-height 로 */
+.input-group > .input-group-addon, .input-group-sm > .input-group-addon, .input-group-lg > .input-group-addon { height: auto; }
+.input-group-sm > .input-group-addon { min-height: 30px; }
+.input-group-lg > .input-group-addon { min-height: 46px; }
+/* 모서리 결합은 크기 규칙(sm/lg) 뒤에 (BS3 와 같은 순서) */
+.input-group .form-control:first-child, .input-group-addon:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.input-group .form-control:last-child, .input-group-addon:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.input-group .form-control:not(:first-child):not(:last-child), .input-group-addon:not(:first-child):not(:last-child) { border-radius: 0; }
+.input-group-btn:not(:last-child) > .btn, .input-group-btn:not(:last-child) > .btn-group > .btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.input-group-btn:not(:first-child) > .btn, .input-group-btn:not(:first-child) > .btn-group > .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+
+/* ---------- 8. label / badge ---------- */
+.label { display: inline; padding: .2em .6em .3em; font-size: 75%; font-weight: bold; line-height: 1; color: #fff; text-align: center; white-space: nowrap; vertical-align: baseline; border-radius: .25em; }
+.label:empty { display: none; }
+.btn .label { position: relative; top: -1px; }
+a.label:hover, a.label:focus { color: #fff; cursor: pointer; }
+.label-default { background-color: #777; }
+.label-primary { background-color: #131176; }
+.label-success { background-color: #5cb85c; }
+.label-info { background-color: #5bc0de; }
+.label-warning { background-color: #f0ad4e; }
+.label-danger { background-color: #d9534f; }
+:where(.badge) { background-color: #777; }   /* BS5 badge 는 배경이 없어 BS3 마크업이면 글자가 안 보임 */
+
+/* ---------- 9. panel / well / thumbnail / page-header ---------- */
+.panel { margin-bottom: 20px; background-color: #fff; border: 1px solid transparent; border-radius: 4px; box-shadow: 0 1px 1px rgba(0, 0, 0, .05); }
+.panel-body { padding: 15px; }
+.panel-heading { padding: 10px 15px; border-bottom: 1px solid transparent; border-top-left-radius: 3px; border-top-right-radius: 3px; }
+.panel-heading > .dropdown .dropdown-toggle { color: inherit; }
+.panel-title { margin-top: 0; margin-bottom: 0; font-size: 16px; color: inherit; }
+.panel-title > a { color: inherit; }
+.panel-footer { padding: 10px 15px; background-color: #f5f5f5; border-top: 1px solid #ddd; border-bottom-right-radius: 3px; border-bottom-left-radius: 3px; }
+.panel > .table, .panel > .table-responsive > .table { margin-bottom: 0; }
+.panel > .panel-body + .table, .panel > .panel-body + .table-responsive, .panel > .table + .panel-body { border-top: 1px solid #ddd; }
+.panel > .table > tbody:first-child > tr:first-child > * { border-top: 0; }
+.panel > .table-bordered, .panel > .table-responsive > .table-bordered { border: 0; }
+.panel-group { margin-bottom: 20px; }
+.panel-group .panel { margin-bottom: 0; border-radius: 4px; }
+.panel-group .panel + .panel { margin-top: 5px; }
+.panel-group .panel-heading { border-bottom: 0; }
+.panel-group .panel-heading + .panel-collapse > .panel-body { border-top: 1px solid #ddd; }
+.panel-default { border-color: #ddd; }
+.panel-default > .panel-heading { color: #333; background-color: #f5f5f5; border-color: #ddd; }
+.panel-primary { border-color: #131176; }
+.panel-primary > .panel-heading { color: #fff; background-color: #131176; border-color: #131176; }
+.panel-success { border-color: #d6e9c6; }
+.panel-success > .panel-heading { color: #3c763d; background-color: #dff0d8; border-color: #d6e9c6; }
+.panel-info { border-color: #bce8f1; }
+.panel-info > .panel-heading { color: #31708f; background-color: #d9edf7; border-color: #bce8f1; }
+.panel-warning { border-color: #faebcc; }
+.panel-warning > .panel-heading { color: #8a6d3b; background-color: #fcf8e3; border-color: #faebcc; }
+.panel-danger { border-color: #ebccd1; }
+.panel-danger > .panel-heading { color: #a94442; background-color: #f2dede; border-color: #ebccd1; }
+.well { min-height: 20px; padding: 19px; margin-bottom: 20px; background-color: #f5f5f5; border: 1px solid #e3e3e3; border-radius: 4px; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .05); }
+.well-sm { padding: 9px; border-radius: 3px; }
+.well-lg { padding: 24px; border-radius: 6px; }
+.thumbnail { display: block; padding: 4px; margin-bottom: 20px; line-height: 1.428571429; background-color: #fff; border: 1px solid #ddd; border-radius: 4px; }
+.thumbnail > img, .thumbnail a > img { display: block; max-width: 100%; height: auto; margin-left: auto; margin-right: auto; }
+.thumbnail .caption { padding: 9px; color: #333; }
+.page-header { padding-bottom: 9px; margin: 40px 0 20px; border-bottom: 1px solid #eee; }
+
+/* ---------- 10. alert / close ---------- */
+.alert { margin-bottom: 20px; padding: 15px; }
+.alert-success { --bs-alert-color: #3c763d; --bs-alert-bg: #dff0d8; --bs-alert-border-color: #d6e9c6; }
+.alert-info { --bs-alert-color: #31708f; --bs-alert-bg: #d9edf7; --bs-alert-border-color: #bce8f1; }
+.alert-warning { --bs-alert-color: #8a6d3b; --bs-alert-bg: #fcf8e3; --bs-alert-border-color: #faebcc; }
+.alert-danger { --bs-alert-color: #a94442; --bs-alert-bg: #f2dede; --bs-alert-border-color: #ebccd1; }
+.alert-dismissable, .alert-dismissible { padding-right: 35px; }
+.alert-dismissable .close, .alert-dismissible .close { position: relative; top: -2px; right: -21px; color: inherit; }
+.close { float: right; font-size: 21px; font-weight: bold; line-height: 1; color: #000; text-shadow: 0 1px 0 #fff; opacity: .2; }
+.close:hover, .close:focus { color: #000; text-decoration: none; cursor: pointer; opacity: .5; }
+button.close { padding: 0; cursor: pointer; background: transparent; border: 0; -webkit-appearance: none; appearance: none; }
+
+/* ---------- 11. modal (BS3 폭: 600 / lg 900 / sm 300) ---------- */
+@media (min-width: 768px) { .modal { --bs-modal-width: 600px; --bs-modal-margin: 30px; } .modal-sm { --bs-modal-width: 300px; } }
+@media (min-width: 992px) { .modal-lg { --bs-modal-width: 900px; } }
+.modal-header .close { order: 2; margin-left: auto; margin-top: -2px; }   /* BS3 는 × 버튼이 제목 앞에 있음 → flex 에서 오른쪽으로 */
+.modal-title { line-height: 1.428571429; }
+.modal-footer { justify-content: flex-end; }
+.modal-footer > * { margin: 0; }                         /* BS5 는 footer 자식 전부에 상하좌우 margin */
+.modal-footer .btn + .btn { margin-left: 5px; margin-bottom: 0; }
+.modal-footer .btn-group .btn + .btn { margin-left: -1px; }
+
+/* ---------- 12. dropdown / nav / navbar ---------- */
+.dropdown-menu { --bs-dropdown-min-width: 160px; --bs-dropdown-padding-y: 5px; --bs-dropdown-font-size: 14px; }
+.dropdown-menu > li > a:where(:not(.dropdown-item)) { display: block; padding: 3px 20px; clear: both; font-weight: normal; line-height: 1.428571429; color: #333; white-space: nowrap; }
+.dropdown-menu > li > a:where(:not(.dropdown-item)):hover, .dropdown-menu > li > a:where(:not(.dropdown-item)):focus { color: #262626; background-color: #f5f5f5; }
+.dropdown-menu > .active > a, .dropdown-menu > .active > a:hover, .dropdown-menu > .active > a:focus { color: #fff; background-color: #131176; outline: 0; }
+.dropdown-menu > .disabled > a, .dropdown-menu > .disabled > a:hover { color: #777; background-color: transparent; cursor: not-allowed; }
+.dropdown-menu .divider { height: 1px; margin: 9px 0; overflow: hidden; background-color: #e5e5e5; }
+.dropdown-menu-right { right: 0; left: auto; }
+
+/* BS3 .nav 는 기본이 세로 목록 (BS5 는 가로 flex) — li>a 구조일 때만 */
+.nav:has(> li:not(.nav-item)):not(.nav-tabs):not(.nav-pills):not(.navbar-nav) { display: block; }
+.nav > li { position: relative; display: block; }
+.nav > li > a:where(:not(.nav-link)) { position: relative; display: block; padding: 10px 15px; }
+.nav > li > a:where(:not(.nav-link)):hover, .nav > li > a:where(:not(.nav-link)):focus { background-color: #eee; }
+.nav > li.disabled > a { color: #777; }
+.nav-tabs { --bs-nav-tabs-border-color: #ddd; }
+.nav-tabs > li:where(:not(.nav-item)) { margin-bottom: -1px; }
+.nav-tabs > li > a:where(:not(.nav-link)) { margin-right: 2px; line-height: 1.428571429; border: 1px solid transparent; border-radius: 4px 4px 0 0; }
+.nav-tabs > li > a:where(:not(.nav-link)):hover { border-color: #eee #eee #ddd; }
+.nav-tabs > li.active > a, .nav-tabs > li > a.active { color: #555; cursor: default; background-color: #fff; border: 1px solid #ddd; border-bottom-color: transparent; }
+.nav-pills > li > a:where(:not(.nav-link)) { border-radius: 4px; }
+.nav-pills > li + li { margin-left: 2px; }
+.nav-pills > li.active > a, .nav-pills > li > a.active { color: #fff; background-color: #131176; }
+.nav-stacked { display: block; }   /* BS3 처럼 block (flex 면 li 안쪽 margin 상쇄가 안 돼 줄 간격이 1px씩 늘어남) */
+.nav-stacked > li + li { margin-top: 2px; margin-left: 0; }
+
+/* BS3 navbar (.navbar-default / .navbar-inverse) — BS5 navbar 는 flex 기반이라 BS3 값으로 되돌림 */
+.navbar-default, .navbar-inverse { display: block; padding: 0; position: relative; min-height: 50px; margin-bottom: 20px; border: 1px solid transparent; }
+.navbar-default { background-color: #f8f8f8; border-color: #e7e7e7; }
+.navbar-inverse { background-color: #222; border-color: #080808; }
+.navbar-default .navbar-nav, .navbar-inverse .navbar-nav { flex-direction: row; margin: 7.5px -15px; }
+@media (min-width: 768px) { .navbar-default .navbar-nav, .navbar-inverse .navbar-nav { float: left; margin-left: 10px; } }   /* margin-left 10px = 로컬 BS3 수정값 */
+.navbar-default .navbar-nav > li > a, .navbar-inverse .navbar-nav > li > a { padding-top: 15px; padding-bottom: 15px; line-height: 20px; }
+@media (min-width: 768px) { .navbar-default .navbar-nav .dropdown-menu, .navbar-inverse .navbar-nav .dropdown-menu { position: absolute; } }   /* BS5 는 navbar 안 드롭다운을 static 으로 */
+.navbar-fixed-top, .navbar-fixed-bottom { position: fixed; right: 0; left: 0; z-index: 1030; }
+.navbar-fixed-top { top: 0; border-width: 0 0 1px; }
+.navbar-fixed-bottom { bottom: 0; margin-bottom: 0; border-width: 1px 0 0; }
+.navbar-right { float: right !important; margin-right: -15px; }
+.navbar-left { float: left !important; }
+
+/* ---------- 13. pagination / pager (DataTables BS3 통합 출력 포함) ---------- */
+/* BS3 마크업(li 에 .page-item 없음)만 BS3 구조(inline-block ul + inline li + float a)로. BS5 마크업은 flex 그대로 */
+.pagination:where(:has(> li:not(.page-item))) { display: inline-block; margin: 20px 0; border-radius: 4px; }
+.pagination > li:where(:not(.page-item)) { display: inline; }
+.pagination > li > a:where(:not(.page-link)), .pagination > li > span:where(:not(.page-link)) { position: relative; float: left; padding: 6px 12px; margin-left: -1px; line-height: 1.428571429; color: #131176; background-color: #fff; border: 1px solid #ddd; }
+.pagination > li:first-child > a:where(:not(.page-link)), .pagination > li:first-child > span:where(:not(.page-link)) { margin-left: 0; border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.pagination > li:last-child > a:where(:not(.page-link)), .pagination > li:last-child > span:where(:not(.page-link)) { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.pagination > li > a:where(:not(.page-link)):hover, .pagination > li > a:where(:not(.page-link)):focus { color: #23527c; background-color: #eee; border-color: #ddd; }
+.pagination > .active > a:where(:not(.page-link)), .pagination > .active > span:where(:not(.page-link)) { z-index: 2; color: #fff; cursor: default; background-color: #131176; border-color: #131176; }
+.pagination > .disabled > a:where(:not(.page-link)), .pagination > .disabled > span:where(:not(.page-link)) { color: #777; cursor: not-allowed; background-color: #fff; border-color: #ddd; }
+.pager { padding-left: 0; margin: 20px 0; text-align: center; list-style: none; }
+.pager li { display: inline; }
+.pager li > a, .pager li > span { display: inline-block; padding: 5px 14px; background-color: #fff; border: 1px solid #ddd; border-radius: 15px; }
+.pager li > a:hover, .pager li > a:focus { background-color: #eee; }
+.pager .next > a, .pager .next > span { float: right; }
+.pager .previous > a, .pager .previous > span { float: left; }
+.pager .disabled > a, .pager .disabled > span { color: #777; cursor: not-allowed; background-color: #fff; }
+
+/* ---------- 14. Glyphicons (BS3 폰트 그대로 사용: /bootstrap/fonts) ---------- */
+@font-face { font-family: 'Glyphicons Halflings'; src: url('../bootstrap/fonts/glyphicons-halflings-regular.eot'); src: url('../bootstrap/fonts/glyphicons-halflings-regular.eot?#iefix') format('embedded-opentype'), url('../bootstrap/fonts/glyphicons-halflings-regular.woff') format('woff'), url('../bootstrap/fonts/glyphicons-halflings-regular.ttf') format('truetype'), url('../bootstrap/fonts/glyphicons-halflings-regular.svg#glyphicons_halflingsregular') format('svg'); }
+.glyphicon { position: relative; top: 1px; display: inline-block; font-family: 'Glyphicons Halflings'; font-style: normal; font-weight: normal; line-height: 1; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.glyphicon-asterisk:before { content: "\2a"; }
+.glyphicon-plus:before { content: "\2b"; }
+.glyphicon-euro:before,
+.glyphicon-eur:before { content: "\20ac"; }
+.glyphicon-minus:before { content: "\2212"; }
+.glyphicon-cloud:before { content: "\2601"; }
+.glyphicon-envelope:before { content: "\2709"; }
+.glyphicon-pencil:before { content: "\270f"; }
+.glyphicon-glass:before { content: "\e001"; }
+.glyphicon-music:before { content: "\e002"; }
+.glyphicon-search:before { content: "\e003"; }
+.glyphicon-heart:before { content: "\e005"; }
+.glyphicon-star:before { content: "\e006"; }
+.glyphicon-star-empty:before { content: "\e007"; }
+.glyphicon-user:before { content: "\e008"; }
+.glyphicon-film:before { content: "\e009"; }
+.glyphicon-th-large:before { content: "\e010"; }
+.glyphicon-th:before { content: "\e011"; }
+.glyphicon-th-list:before { content: "\e012"; }
+.glyphicon-ok:before { content: "\e013"; }
+.glyphicon-remove:before { content: "\e014"; }
+.glyphicon-zoom-in:before { content: "\e015"; }
+.glyphicon-zoom-out:before { content: "\e016"; }
+.glyphicon-off:before { content: "\e017"; }
+.glyphicon-signal:before { content: "\e018"; }
+.glyphicon-cog:before { content: "\e019"; }
+.glyphicon-trash:before { content: "\e020"; }
+.glyphicon-home:before { content: "\e021"; }
+.glyphicon-file:before { content: "\e022"; }
+.glyphicon-time:before { content: "\e023"; }
+.glyphicon-road:before { content: "\e024"; }
+.glyphicon-download-alt:before { content: "\e025"; }
+.glyphicon-download:before { content: "\e026"; }
+.glyphicon-upload:before { content: "\e027"; }
+.glyphicon-inbox:before { content: "\e028"; }
+.glyphicon-play-circle:before { content: "\e029"; }
+.glyphicon-repeat:before { content: "\e030"; }
+.glyphicon-refresh:before { content: "\e031"; }
+.glyphicon-list-alt:before { content: "\e032"; }
+.glyphicon-lock:before { content: "\e033"; }
+.glyphicon-flag:before { content: "\e034"; }
+.glyphicon-headphones:before { content: "\e035"; }
+.glyphicon-volume-off:before { content: "\e036"; }
+.glyphicon-volume-down:before { content: "\e037"; }
+.glyphicon-volume-up:before { content: "\e038"; }
+.glyphicon-qrcode:before { content: "\e039"; }
+.glyphicon-barcode:before { content: "\e040"; }
+.glyphicon-tag:before { content: "\e041"; }
+.glyphicon-tags:before { content: "\e042"; }
+.glyphicon-book:before { content: "\e043"; }
+.glyphicon-bookmark:before { content: "\e044"; }
+.glyphicon-print:before { content: "\e045"; }
+.glyphicon-camera:before { content: "\e046"; }
+.glyphicon-font:before { content: "\e047"; }
+.glyphicon-bold:before { content: "\e048"; }
+.glyphicon-italic:before { content: "\e049"; }
+.glyphicon-text-height:before { content: "\e050"; }
+.glyphicon-text-width:before { content: "\e051"; }
+.glyphicon-align-left:before { content: "\e052"; }
+.glyphicon-align-center:before { content: "\e053"; }
+.glyphicon-align-right:before { content: "\e054"; }
+.glyphicon-align-justify:before { content: "\e055"; }
+.glyphicon-list:before { content: "\e056"; }
+.glyphicon-indent-left:before { content: "\e057"; }
+.glyphicon-indent-right:before { content: "\e058"; }
+.glyphicon-facetime-video:before { content: "\e059"; }
+.glyphicon-picture:before { content: "\e060"; }
+.glyphicon-map-marker:before { content: "\e062"; }
+.glyphicon-adjust:before { content: "\e063"; }
+.glyphicon-tint:before { content: "\e064"; }
+.glyphicon-edit:before { content: "\e065"; }
+.glyphicon-share:before { content: "\e066"; }
+.glyphicon-check:before { content: "\e067"; }
+.glyphicon-move:before { content: "\e068"; }
+.glyphicon-step-backward:before { content: "\e069"; }
+.glyphicon-fast-backward:before { content: "\e070"; }
+.glyphicon-backward:before { content: "\e071"; }
+.glyphicon-play:before { content: "\e072"; }
+.glyphicon-pause:before { content: "\e073"; }
+.glyphicon-stop:before { content: "\e074"; }
+.glyphicon-forward:before { content: "\e075"; }
+.glyphicon-fast-forward:before { content: "\e076"; }
+.glyphicon-step-forward:before { content: "\e077"; }
+.glyphicon-eject:before { content: "\e078"; }
+.glyphicon-chevron-left:before { content: "\e079"; }
+.glyphicon-chevron-right:before { content: "\e080"; }
+.glyphicon-plus-sign:before { content: "\e081"; }
+.glyphicon-minus-sign:before { content: "\e082"; }
+.glyphicon-remove-sign:before { content: "\e083"; }
+.glyphicon-ok-sign:before { content: "\e084"; }
+.glyphicon-question-sign:before { content: "\e085"; }
+.glyphicon-info-sign:before { content: "\e086"; }
+.glyphicon-screenshot:before { content: "\e087"; }
+.glyphicon-remove-circle:before { content: "\e088"; }
+.glyphicon-ok-circle:before { content: "\e089"; }
+.glyphicon-ban-circle:before { content: "\e090"; }
+.glyphicon-arrow-left:before { content: "\e091"; }
+.glyphicon-arrow-right:before { content: "\e092"; }
+.glyphicon-arrow-up:before { content: "\e093"; }
+.glyphicon-arrow-down:before { content: "\e094"; }
+.glyphicon-share-alt:before { content: "\e095"; }
+.glyphicon-resize-full:before { content: "\e096"; }
+.glyphicon-resize-small:before { content: "\e097"; }
+.glyphicon-exclamation-sign:before { content: "\e101"; }
+.glyphicon-gift:before { content: "\e102"; }
+.glyphicon-leaf:before { content: "\e103"; }
+.glyphicon-fire:before { content: "\e104"; }
+.glyphicon-eye-open:before { content: "\e105"; }
+.glyphicon-eye-close:before { content: "\e106"; }
+.glyphicon-warning-sign:before { content: "\e107"; }
+.glyphicon-plane:before { content: "\e108"; }
+.glyphicon-calendar:before { content: "\e109"; }
+.glyphicon-random:before { content: "\e110"; }
+.glyphicon-comment:before { content: "\e111"; }
+.glyphicon-magnet:before { content: "\e112"; }
+.glyphicon-chevron-up:before { content: "\e113"; }
+.glyphicon-chevron-down:before { content: "\e114"; }
+.glyphicon-retweet:before { content: "\e115"; }
+.glyphicon-shopping-cart:before { content: "\e116"; }
+.glyphicon-folder-close:before { content: "\e117"; }
+.glyphicon-folder-open:before { content: "\e118"; }
+.glyphicon-resize-vertical:before { content: "\e119"; }
+.glyphicon-resize-horizontal:before { content: "\e120"; }
+.glyphicon-hdd:before { content: "\e121"; }
+.glyphicon-bullhorn:before { content: "\e122"; }
+.glyphicon-bell:before { content: "\e123"; }
+.glyphicon-certificate:before { content: "\e124"; }
+.glyphicon-thumbs-up:before { content: "\e125"; }
+.glyphicon-thumbs-down:before { content: "\e126"; }
+.glyphicon-hand-right:before { content: "\e127"; }
+.glyphicon-hand-left:before { content: "\e128"; }
+.glyphicon-hand-up:before { content: "\e129"; }
+.glyphicon-hand-down:before { content: "\e130"; }
+.glyphicon-circle-arrow-right:before { content: "\e131"; }
+.glyphicon-circle-arrow-left:before { content: "\e132"; }
+.glyphicon-circle-arrow-up:before { content: "\e133"; }
+.glyphicon-circle-arrow-down:before { content: "\e134"; }
+.glyphicon-globe:before { content: "\e135"; }
+.glyphicon-wrench:before { content: "\e136"; }
+.glyphicon-tasks:before { content: "\e137"; }
+.glyphicon-filter:before { content: "\e138"; }
+.glyphicon-briefcase:before { content: "\e139"; }
+.glyphicon-fullscreen:before { content: "\e140"; }
+.glyphicon-dashboard:before { content: "\e141"; }
+.glyphicon-paperclip:before { content: "\e142"; }
+.glyphicon-heart-empty:before { content: "\e143"; }
+.glyphicon-link:before { content: "\e144"; }
+.glyphicon-phone:before { content: "\e145"; }
+.glyphicon-pushpin:before { content: "\e146"; }
+.glyphicon-usd:before { content: "\e148"; }
+.glyphicon-gbp:before { content: "\e149"; }
+.glyphicon-sort:before { content: "\e150"; }
+.glyphicon-sort-by-alphabet:before { content: "\e151"; }
+.glyphicon-sort-by-alphabet-alt:before { content: "\e152"; }
+.glyphicon-sort-by-order:before { content: "\e153"; }
+.glyphicon-sort-by-order-alt:before { content: "\e154"; }
+.glyphicon-sort-by-attributes:before { content: "\e155"; }
+.glyphicon-sort-by-attributes-alt:before { content: "\e156"; }
+.glyphicon-unchecked:before { content: "\e157"; }
+.glyphicon-expand:before { content: "\e158"; }
+.glyphicon-collapse-down:before { content: "\e159"; }
+.glyphicon-collapse-up:before { content: "\e160"; }
+.glyphicon-log-in:before { content: "\e161"; }
+.glyphicon-flash:before { content: "\e162"; }
+.glyphicon-log-out:before { content: "\e163"; }
+.glyphicon-new-window:before { content: "\e164"; }
+.glyphicon-record:before { content: "\e165"; }
+.glyphicon-save:before { content: "\e166"; }
+.glyphicon-open:before { content: "\e167"; }
+.glyphicon-saved:before { content: "\e168"; }
+.glyphicon-import:before { content: "\e169"; }
+.glyphicon-export:before { content: "\e170"; }
+.glyphicon-send:before { content: "\e171"; }
+.glyphicon-floppy-disk:before { content: "\e172"; }
+.glyphicon-floppy-saved:before { content: "\e173"; }
+.glyphicon-floppy-remove:before { content: "\e174"; }
+.glyphicon-floppy-save:before { content: "\e175"; }
+.glyphicon-floppy-open:before { content: "\e176"; }
+.glyphicon-credit-card:before { content: "\e177"; }
+.glyphicon-transfer:before { content: "\e178"; }
+.glyphicon-cutlery:before { content: "\e179"; }
+.glyphicon-header:before { content: "\e180"; }
+.glyphicon-compressed:before { content: "\e181"; }
+.glyphicon-earphone:before { content: "\e182"; }
+.glyphicon-phone-alt:before { content: "\e183"; }
+.glyphicon-tower:before { content: "\e184"; }
+.glyphicon-stats:before { content: "\e185"; }
+.glyphicon-sd-video:before { content: "\e186"; }
+.glyphicon-hd-video:before { content: "\e187"; }
+.glyphicon-subtitles:before { content: "\e188"; }
+.glyphicon-sound-stereo:before { content: "\e189"; }
+.glyphicon-sound-dolby:before { content: "\e190"; }
+.glyphicon-sound-5-1:before { content: "\e191"; }
+.glyphicon-sound-6-1:before { content: "\e192"; }
+.glyphicon-sound-7-1:before { content: "\e193"; }
+.glyphicon-copyright-mark:before { content: "\e194"; }
+.glyphicon-registration-mark:before { content: "\e195"; }
+.glyphicon-cloud-download:before { content: "\e197"; }
+.glyphicon-cloud-upload:before { content: "\e198"; }
+.glyphicon-tree-conifer:before { content: "\e199"; }
+.glyphicon-tree-deciduous:before { content: "\e200"; }
